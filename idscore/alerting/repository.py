@@ -111,6 +111,19 @@ class AlertRepository:
         statement += " ORDER BY first_seen, alert_id"
         return [_alert_from_row(row) for row in self._connection.execute(statement, parameters)]
 
+    def update_group(self, alert_id: str, seen_at: float) -> Alert | None:
+        """Count a repeat event in the selected group and return the updated alert."""
+        with self._connection:
+            self._connection.execute(
+                """
+                UPDATE alerts
+                SET count = count + 1, last_seen = MAX(last_seen, ?)
+                WHERE alert_id = ?
+                """,
+                (seen_at, alert_id),
+            )
+            return self.get(alert_id)
+
     def close(self) -> None:
         """Close the database connection."""
         self._connection.close()
