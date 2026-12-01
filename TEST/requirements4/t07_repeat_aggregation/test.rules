@@ -1,0 +1,2 @@
+# Both queries match the same rule and use the same aggregation key.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC07 repeated DNS query"; content:"|07|example|04|test|00|"; priority:2; sid:4070001; rev:1;)

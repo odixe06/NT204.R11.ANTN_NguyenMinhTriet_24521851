@@ -1,0 +1,9 @@
+Alert 6ae8d850-58da-4dbb-85c6-945c5bb48cd1 [HIGH] sid=4070001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.0 msg='TC07 repeated DNS query'
+Alert 6ae8d850-58da-4dbb-85c6-945c5bb48cd1 [HIGH] sid=4070001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=2 last_seen=1794700800.5 msg='TC07 repeated DNS query'
+Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 1, flows timed out: 0
+Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=2 avg_candidates=1.0 rules_indexed=1 matches_total=2 detections_written=2 rule_errors=0
+Both detections share one key and are 0.5s apart within a 5s window: PASS
+SQLite: one alert, count=2, first_seen=1794700800.0, last_seen=1794700800.5
+Console shows the same alert ID before and after the count update: PASS
+TC07 repeat aggregation: PASS
