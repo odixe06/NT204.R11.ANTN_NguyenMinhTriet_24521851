@@ -1,4 +1,4 @@
-"""Kiểm tra Detection Event, tạo và lọc cảnh báo."""
+"""Validate detection events, build alerts, and apply alert filters."""
 
 import math
 from collections.abc import Collection, Mapping
@@ -17,7 +17,7 @@ from idscore.models.rule import RULE_PROTO_TCP, RULE_PROTO_UDP
 
 
 def validate_detection(event: DetectionEvent) -> str | None:
-    """Trả lý do từ chối đầu tiên, hoặc None nếu event hợp lệ."""
+    """Return the first rejection reason, or None if the event is valid."""
     if not isinstance(event, DetectionEvent):
         return "event: expected a DetectionEvent"
 
@@ -76,7 +76,7 @@ def build_alert(
     priority_map: Mapping[int, str] | None = None,
     fallback_severity: str = DEFAULT_SEVERITY,
 ) -> tuple[Alert | None, str | None]:
-    """Trả cảnh báo đã chuẩn hóa hoặc lý do từ chối event."""
+    """Return a normalized alert or the reason the event was rejected."""
     reason = validate_detection(event)
     if reason is not None:
         return None, reason
@@ -111,7 +111,7 @@ def filter_alert(
     minimum_severity: str = SEVERITIES[0],
     suppressed_sids: Collection[int] = (),
 ) -> str | None:
-    """Trả lý do lọc hoặc None nếu alert được giữ."""
+    """Return the filter reason, or None if the alert passes."""
     minimum = normalize_severity(minimum_severity)
     if alert.sid in suppressed_sids:
         return f"sid: {alert.sid} is suppressed"

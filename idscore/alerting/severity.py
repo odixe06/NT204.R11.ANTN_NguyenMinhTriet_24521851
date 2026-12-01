@@ -1,4 +1,4 @@
-"""Các mức severity và ánh xạ tập trung từ priority của rule."""
+"""Supported severity levels and the mapping from rule priorities."""
 
 from collections.abc import Mapping
 
@@ -8,7 +8,7 @@ DEFAULT_PRIORITY_MAP = {1: "CRITICAL", 2: "HIGH", 3: "MEDIUM", 4: "LOW"}
 
 
 def normalize_severity(severity: str) -> str:
-    """Chuẩn hóa nhãn về một trong các mức severity được hỗ trợ."""
+    """Normalize a label to one of the supported severity levels."""
     if isinstance(severity, str):
         normalized = severity.strip().upper()
         if normalized in SEVERITIES:
@@ -22,7 +22,7 @@ def severity_for_priority(
     *,
     fallback: str = DEFAULT_SEVERITY,
 ) -> str:
-    """Ánh xạ priority đã kiểm tra, dùng fallback nếu thiếu priority hoặc khóa."""
+    """Map a validated priority, using the fallback if no mapping applies."""
     priority_map = DEFAULT_PRIORITY_MAP if mapping is None else mapping
     severity = fallback if priority is None else priority_map.get(priority, fallback)
     return normalize_severity(severity)

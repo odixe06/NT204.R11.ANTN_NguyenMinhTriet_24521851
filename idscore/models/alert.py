@@ -1,4 +1,4 @@
-"""Cảnh báo dùng chung cho Alert Manager, kho lưu trữ và báo cáo."""
+"""Alert record shared by the manager, repository, and reporting modules."""
 
 from dataclasses import asdict, dataclass
 
@@ -24,5 +24,5 @@ class Alert:
     count: int = 1
 
     def to_dict(self) -> dict[str, str | int | float | None]:
-        """Trả record đầy đủ field để ghi và đọc lại cảnh báo."""
+        """Return all fields needed to store and reload the alert."""
         return asdict(self)
