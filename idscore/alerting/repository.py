@@ -1,5 +1,6 @@
 """SQLite storage for alert records."""
 
+import math
 import sqlite3
 from pathlib import Path
 
@@ -123,6 +124,25 @@ class AlertRepository:
                 (seen_at, alert_id),
             )
             return self.get(alert_id)
+
+    def find_group(self, alert: Alert, *, window_seconds: float) -> Alert | None:
+        """Return the latest group whose half-open window contains the alert timestamp."""
+        if isinstance(window_seconds, bool) or not math.isfinite(window_seconds) or window_seconds <= 0:
+            raise ValueError("Aggregation window must be a finite positive number of seconds")
+
+        row = self._connection.execute(
+            """
+            SELECT * FROM alerts
+            WHERE sid = ? AND src_ip = ? AND dst_ip = ? AND first_seen <= ?
+            ORDER BY first_seen DESC, alert_id DESC
+            LIMIT 1
+            """,
+            (alert.sid, alert.src_ip, alert.dst_ip, alert.timestamp),
+        ).fetchone()
+        # A group with an earlier first_seen also expires earlier for the same window.
+        if row is None or alert.timestamp >= row["first_seen"] + window_seconds:
+            return None
+        return _alert_from_row(row)
 
     def close(self) -> None:
         """Close the database connection."""
