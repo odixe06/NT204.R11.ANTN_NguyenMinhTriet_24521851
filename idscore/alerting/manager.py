@@ -3,7 +3,7 @@
 import math
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from ipaddress import ip_address
+from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from typing import Literal
 from uuid import uuid4
 
@@ -113,11 +113,38 @@ def filter_alert(
     *,
     minimum_severity: str = SEVERITIES[0],
     suppressed_sids: Collection[int] = (),
+    suppressed_src_networks: Collection[IPv4Network | IPv6Network] = (),
+    suppressed_dst_networks: Collection[IPv4Network | IPv6Network] = (),
+    suppressed_protocols: Collection[str] = (),
+    suppressed_application_protocols: Collection[str] = (),
 ) -> str | None:
-    """Return the filter reason, or None if the alert passes."""
+    """Return the filter reason, or None if the alert passes.
+
+    Protocol labels must be uppercase, as in a normalized alert.
+    """
     minimum = normalize_severity(minimum_severity)
     if alert.sid in suppressed_sids:
         return f"sid: {alert.sid} is suppressed"
+
+    for field, networks in (
+        ("src_ip", suppressed_src_networks),
+        ("dst_ip", suppressed_dst_networks),
+    ):
+        if not networks:
+            continue
+        address = ip_address(getattr(alert, field))
+        for network in networks:
+            # An address of the other IP version is never in the network.
+            if address in network:
+                return f"{field}: {address} is suppressed by {network}"
+
+    if alert.protocol in suppressed_protocols:
+        return f"protocol: {alert.protocol} is suppressed"
+    if (
+        alert.application_protocol is not None
+        and alert.application_protocol in suppressed_application_protocols
+    ):
+        return f"application_protocol: {alert.application_protocol} is suppressed"
 
     severity = normalize_severity(alert.severity)
     if SEVERITIES.index(severity) < SEVERITIES.index(minimum):
@@ -145,13 +172,31 @@ class AlertManager:
         fallback_severity: str = DEFAULT_SEVERITY,
         minimum_severity: str = SEVERITIES[0],
         suppressed_sids: Collection[int] = (),
+        suppressed_src_ips: Collection[str] = (),
+        suppressed_dst_ips: Collection[str] = (),
+        suppressed_protocols: Collection[str] = (),
+        suppressed_application_protocols: Collection[str] = (),
         window_seconds: float | None = None,
     ) -> None:
+        """Raise ValueError for an IP entry that is not an address or CIDR network."""
         self._repository = repository
         self._priority_map = dict(priority_map) if priority_map is not None else None
         self._fallback_severity = fallback_severity
         self._minimum_severity = minimum_severity
         self._suppressed_sids = frozenset(suppressed_sids)
+        # A single address becomes a /32 or /128 network.
+        self._suppressed_src_networks = tuple(
+            ip_network(value.strip()) for value in suppressed_src_ips
+        )
+        self._suppressed_dst_networks = tuple(
+            ip_network(value.strip()) for value in suppressed_dst_ips
+        )
+        self._suppressed_protocols = frozenset(
+            value.strip().upper() for value in suppressed_protocols
+        )
+        self._suppressed_application_protocols = frozenset(
+            value.strip().upper() for value in suppressed_application_protocols
+        )
         self._window_seconds = window_seconds
 
     def process(self, event: DetectionEvent) -> AlertResult:
@@ -163,7 +208,13 @@ class AlertManager:
             return AlertResult(status="rejected", reason=reason)
 
         reason = filter_alert(
-            alert, minimum_severity=self._minimum_severity, suppressed_sids=self._suppressed_sids,
+            alert,
+            minimum_severity=self._minimum_severity,
+            suppressed_sids=self._suppressed_sids,
+            suppressed_src_networks=self._suppressed_src_networks,
+            suppressed_dst_networks=self._suppressed_dst_networks,
+            suppressed_protocols=self._suppressed_protocols,
+            suppressed_application_protocols=self._suppressed_application_protocols,
         )
         if reason is not None:
             return AlertResult(status="filtered", reason=reason)
