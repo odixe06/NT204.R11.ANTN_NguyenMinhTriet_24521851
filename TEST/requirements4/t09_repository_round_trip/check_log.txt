@@ -1,0 +1,5 @@
+Saved two alerts and closed the write connection: PASS
+Alert 09000000-0000-4000-8000-000000000001: all 16 fields match, count=3
+Alert 09000000-0000-4000-8000-000000000002: all 16 fields match, count=1
+Read-only reopen preserved IDs, timestamps, aggregation fields and optional nulls: PASS
+TC09 repository round trip: PASS
