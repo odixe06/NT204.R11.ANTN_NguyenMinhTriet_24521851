@@ -1,11 +1,16 @@
-"""Kiểm tra và chuyển Detection Event thành cảnh báo."""
+"""Kiểm tra Detection Event, tạo và lọc cảnh báo."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from ipaddress import ip_address
 from uuid import uuid4
 
-from idscore.alerting.severity import DEFAULT_SEVERITY, severity_for_priority
+from idscore.alerting.severity import (
+    DEFAULT_SEVERITY,
+    SEVERITIES,
+    normalize_severity,
+    severity_for_priority,
+)
 from idscore.models.alert import Alert
 from idscore.models.detection import DetectionEvent
 from idscore.models.rule import RULE_PROTO_TCP, RULE_PROTO_UDP
@@ -98,3 +103,20 @@ def build_alert(
         classtype=event.classtype.strip() if event.classtype is not None else None,
     )
     return alert, None
+
+
+def filter_alert(
+    alert: Alert,
+    *,
+    minimum_severity: str = SEVERITIES[0],
+    suppressed_sids: Collection[int] = (),
+) -> str | None:
+    """Trả lý do lọc hoặc None nếu alert được giữ."""
+    minimum = normalize_severity(minimum_severity)
+    if alert.sid in suppressed_sids:
+        return f"sid: {alert.sid} is suppressed"
+
+    severity = normalize_severity(alert.severity)
+    if SEVERITIES.index(severity) < SEVERITIES.index(minimum):
+        return f"severity: {severity} is below minimum {minimum}"
+    return None
