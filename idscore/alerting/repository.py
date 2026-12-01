@@ -3,6 +3,7 @@
 import sqlite3
 from pathlib import Path
 
+from idscore.alerting.severity import normalize_severity
 from idscore.models.alert import Alert
 
 _SCHEMA = """
@@ -78,6 +79,37 @@ class AlertRepository:
             "SELECT * FROM alerts WHERE alert_id = ?", (alert_id,),
         ).fetchone()
         return _alert_from_row(row) if row is not None else None
+
+    def query(
+        self,
+        *,
+        from_time: float | None = None,
+        to_time: float | None = None,
+        severity: str | None = None,
+        sid: int | None = None,
+        src_ip: str | None = None,
+        dst_ip: str | None = None,
+    ) -> list[Alert]:
+        """Filter alerts by first_seen in [from_time, to_time) and exact field matches."""
+        filters: list[str] = []
+        parameters: list[float | str | int] = []
+        for condition, value in (
+            ("first_seen >= ?", from_time),
+            ("first_seen < ?", to_time),
+            ("severity = ?", normalize_severity(severity) if severity is not None else None),
+            ("sid = ?", sid),
+            ("src_ip = ?", src_ip),
+            ("dst_ip = ?", dst_ip),
+        ):
+            if value is not None:
+                filters.append(condition)
+                parameters.append(value)
+
+        statement = "SELECT * FROM alerts"
+        if filters:
+            statement += " WHERE " + " AND ".join(filters)
+        statement += " ORDER BY first_seen, alert_id"
+        return [_alert_from_row(row) for row in self._connection.execute(statement, parameters)]
 
     def close(self) -> None:
         """Close the database connection."""
