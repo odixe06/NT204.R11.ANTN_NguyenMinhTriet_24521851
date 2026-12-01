@@ -115,15 +115,18 @@ class AlertRepository:
     def update_group(self, alert_id: str, seen_at: float) -> Alert | None:
         """Count a repeat event in the selected group and return the updated alert."""
         with self._connection:
-            self._connection.execute(
-                """
-                UPDATE alerts
-                SET count = count + 1, last_seen = MAX(last_seen, ?)
-                WHERE alert_id = ?
-                """,
-                (seen_at, alert_id),
-            )
-            return self.get(alert_id)
+            return self._update_group(alert_id, seen_at)
+
+    def _update_group(self, alert_id: str, seen_at: float) -> Alert | None:
+        self._connection.execute(
+            """
+            UPDATE alerts
+            SET count = count + 1, last_seen = MAX(last_seen, ?)
+            WHERE alert_id = ?
+            """,
+            (seen_at, alert_id),
+        )
+        return self.get(alert_id)
 
     def find_group(self, alert: Alert, *, window_seconds: float) -> Alert | None:
         """Return the latest group whose half-open window contains the alert timestamp."""
@@ -143,6 +146,25 @@ class AlertRepository:
         if row is None or alert.timestamp >= row["first_seen"] + window_seconds:
             return None
         return _alert_from_row(row)
+
+    def save_or_aggregate(self, alert: Alert, *, window_seconds: float | None = None) -> Alert:
+        """Persist an incoming alert, aggregating it when a window is configured."""
+        if window_seconds is None:
+            self.save(alert)
+            return alert
+
+        with self._connection:
+            # Reserve the write lock before another connection can select the same group.
+            self._connection.execute("BEGIN IMMEDIATE")
+            group = self.find_group(alert, window_seconds=window_seconds)
+            if group is None:
+                self._connection.execute(_INSERT_ALERT, alert.to_dict())
+                return alert
+
+            updated = self._update_group(group.alert_id, alert.timestamp)
+            if updated is None:
+                raise RuntimeError(f"Alert group {group.alert_id} could not be updated")
+            return updated
 
     def close(self) -> None:
         """Close the database connection."""
