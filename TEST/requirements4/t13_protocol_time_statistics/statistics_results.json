@@ -1,0 +1,22 @@
+{
+  "period": {
+    "from_time": 1794700798.0,
+    "to_time": 1794708001.0
+  },
+  "transport_protocol_counts": {
+    "TCP": 3,
+    "UDP": 2,
+    "UNKNOWN": 1
+  },
+  "application_protocol_counts": {
+    "DNS": 2,
+    "HTTP": 1,
+    "TLS": 1,
+    "UNKNOWN": 2
+  },
+  "alerts_per_hour": {
+    "1794697200": 1,
+    "1794700800": 3,
+    "1794708000": 2
+  }
+}

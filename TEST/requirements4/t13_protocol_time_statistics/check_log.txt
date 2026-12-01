@@ -1,0 +1,4 @@
+transport_protocol_counts: {"TCP": 3, "UDP": 2, "UNKNOWN": 1}: PASS
+application_protocol_counts: {"DNS": 2, "HTTP": 1, "TLS": 1, "UNKNOWN": 2}: PASS
+alerts_per_hour: {"1794697200": 1, "1794700800": 3, "1794708000": 2}: PASS
+TC13 protocol and time statistics: PASS

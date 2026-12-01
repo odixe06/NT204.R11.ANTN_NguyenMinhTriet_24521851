@@ -816,6 +816,7 @@ File có hỗ trợ AI:
   và kiểm thử thay đổi trong `TEST/requirements3/t06_indexer_update/indexer.py`.
 - OpenAI Codex hỗ trợ tạo dữ liệu mẫu và kiểm tra thống kê severity trong `TEST/requirements4/t11_severity_statistics/gen_input.py` và `TEST/requirements4/t11_severity_statistics/check_statistics.py`.
 - OpenAI Codex hỗ trợ tạo dữ liệu mẫu và kiểm tra xếp hạng Top-N trong `TEST/requirements4/t12_top_rules_and_addresses/gen_input.py` và `TEST/requirements4/t12_top_rules_and_addresses/check_rankings.py`.
+- OpenAI Codex hỗ trợ tạo dữ liệu mẫu và kiểm tra thống kê giao thức và số alert theo giờ trong `TEST/requirements4/t13_protocol_time_statistics/gen_input.py` và `TEST/requirements4/t13_protocol_time_statistics/check_statistics.py`.
 
 
 ## Tài liệu liên quan sử dụng trong quá trình làm
