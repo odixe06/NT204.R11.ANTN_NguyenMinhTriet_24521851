@@ -31,3 +31,11 @@ alert:
   fallback_severity: LOW
   minimum_severity: LOW
   suppressed_sids: []
+  aggregation:
+    enabled: true
+    window_seconds: 60
+  storage:
+    type: sqlite
+    # Relative paths are resolved from the working directory.
+    path: logs/alerts.sqlite3
+  console_output: false

@@ -3,6 +3,7 @@ import copy
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from sys import float_info
 from typing import Any
 
 import yaml
@@ -39,6 +40,15 @@ DEFAULTS: dict[str, Any] = {
         "fallback_severity": DEFAULT_SEVERITY,
         "minimum_severity": SEVERITIES[0],
         "suppressed_sids": [],
+        "aggregation": {
+            "enabled": True,
+            "window_seconds": 60,
+        },
+        "storage": {
+            "type": "sqlite",
+            "path": "logs/alerts.sqlite3",
+        },
+        "console_output": False,
     },
 }
 
@@ -54,6 +64,10 @@ def _is_positive_number(value: Any) -> bool:
         and not isinstance(value, bool)
         and value > 0
     )
+
+
+def _is_finite_positive_number(value: Any) -> bool:
+    return _is_positive_number(value) and value <= float_info.max
 
 
 def _is_positive_int(value: Any) -> bool:
@@ -112,6 +126,14 @@ VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "alert.fallback_severity": (_is_severity, SEVERITY_EXPECTED),
     "alert.minimum_severity": (_is_severity, SEVERITY_EXPECTED),
     "alert.suppressed_sids": (_is_positive_int_list, "a list of integers greater than 0"),
+    "alert.aggregation.enabled": (lambda value: isinstance(value, bool), "a boolean"),
+    "alert.aggregation.window_seconds": (_is_finite_positive_number, "a finite number greater than 0"),
+    "alert.storage.type": (lambda value: value == "sqlite", "'sqlite'"),
+    "alert.storage.path": (
+        lambda value: isinstance(value, str) and bool(value.strip()) and "\x00" not in value,
+        "a non-empty file path without NUL characters",
+    ),
+    "alert.console_output": (lambda value: isinstance(value, bool), "a boolean"),
 }
 
 
@@ -138,12 +160,15 @@ def _warn_unknown_keys(
 
 def validate_config(config: dict[str, Any], source: Path) -> None:
     for path, (check, expected) in VALIDATORS.items():
-        group, key = path.split(".")
-        section = config.get(group)
-        if not isinstance(section, dict):
-            raise ConfigError(
-                f"Invalid config in '{source}': '{group}' must be a mapping"
-            )
+        *groups, key = path.split(".")
+        section = config
+        for depth, group in enumerate(groups, start=1):
+            section = section.get(group)
+            if not isinstance(section, dict):
+                group_path = ".".join(groups[:depth])
+                raise ConfigError(
+                    f"Invalid config in '{source}': '{group_path}' must be a mapping"
+                )
         value = section.get(key)
         if not check(value):
             raise ConfigError(
