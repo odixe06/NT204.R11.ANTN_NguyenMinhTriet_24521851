@@ -1,0 +1,1 @@
+{"alert_id":"3b977021-748a-4e78-a1e7-dcbdbf686d2b","sid":4030001,"msg":"TC03 valid detection","severity":"HIGH","timestamp":1794700800.5,"src_ip":"192.0.2.1","dst_ip":"198.51.100.53","protocol":"UDP","first_seen":1794700800.5,"last_seen":1794700800.5,"src_port":53000,"dst_port":53,"application_protocol":"DNS","flow_id":"tc03-dns-flow","classtype":"misc-activity","count":1}

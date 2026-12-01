@@ -1,0 +1,5 @@
+Packet 1: status=rejected, reason=src_ip: expected an IP address
+Stored alerts after the rejected detection: 0
+Packet 2: status=stored, alert_id=3b977021-748a-4e78-a1e7-dcbdbf686d2b
+Only the subsequent valid detection produced a persisted alert: PASS
+TC03 invalid detection: PASS
