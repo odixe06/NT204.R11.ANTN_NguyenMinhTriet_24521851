@@ -1,0 +1,9 @@
+Seeded eight alerts in reverse order: PASS
+time_only: 6 rows, fixture IDs 2, 3, 4, 5, 6, 7: PASS
+time_and_severity: 5 rows, fixture IDs 2, 3, 5, 6, 7: PASS
+time_and_sid: 5 rows, fixture IDs 2, 4, 5, 6, 7: PASS
+time_and_source: 5 rows, fixture IDs 2, 3, 4, 6, 7: PASS
+time_and_destination: 5 rows, fixture IDs 2, 3, 4, 5, 6: PASS
+all_filters: 2 rows, fixture IDs 2, 6: PASS
+no_matches: 0 rows, fixture IDs none: PASS
+TC10 alert queries: PASS
