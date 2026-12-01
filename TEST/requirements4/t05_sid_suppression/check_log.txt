@@ -1,0 +1,9 @@
+Alert 0571e129-494a-467b-8bb5-bc02fe7ccf04 [HIGH] sid=4050002 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.0 msg='TC05 retained SID'
+Alert aa129b30-5d32-4f38-9251-eb45ab0b3bfd [HIGH] sid=4050002 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.5 msg='TC05 retained SID'
+Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 1, flows timed out: 0
+Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=4 avg_candidates=2.0 rules_indexed=2 matches_total=4 detections_written=4 rule_errors=0
+Both SIDs produced two Detection Events at the same priority: PASS
+SQLite: sid=4050001 stored=0, sid=4050002 stored=2
+Console contains only the alerts stored for the retained SID: PASS
+TC05 SID suppression: PASS

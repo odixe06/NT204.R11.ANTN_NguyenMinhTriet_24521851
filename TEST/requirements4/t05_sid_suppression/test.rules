@@ -1,0 +1,3 @@
+# Both rules match the same DNS query and use the same priority.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC05 suppressed SID"; content:"|07|example|04|test|00|"; priority:2; sid:4050001; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC05 retained SID"; content:"|07|example|04|test|00|"; priority:2; sid:4050002; rev:1;)
