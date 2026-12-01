@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from idscore.alerting.severity import DEFAULT_SEVERITY, SEVERITIES, normalize_severity
+from idscore.reporting.generator import DEFAULT_TOP_N
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,9 @@ DEFAULTS: dict[str, Any] = {
             "path": "logs/alerts.sqlite3",
         },
         "console_output": False,
+    },
+    "report": {
+        "top_n": DEFAULT_TOP_N,
     },
 }
 
@@ -134,6 +138,7 @@ VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
         "a non-empty file path without NUL characters",
     ),
     "alert.console_output": (lambda value: isinstance(value, bool), "a boolean"),
+    "report.top_n": (_is_positive_int, "an integer greater than 0"),
 }
 
 

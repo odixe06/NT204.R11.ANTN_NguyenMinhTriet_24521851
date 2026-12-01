@@ -39,3 +39,7 @@ alert:
     # Relative paths are resolved from the working directory.
     path: logs/alerts.sqlite3
   console_output: false
+
+report:
+  # Maximum entries in each Top-N ranking.
+  top_n: 10
