@@ -1,10 +1,13 @@
-"""Validate detection events, build alerts, and apply alert filters."""
+"""Turn detection events into filtered and persisted alerts."""
 
 import math
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from ipaddress import ip_address
+from typing import Literal
 from uuid import uuid4
 
+from idscore.alerting.repository import AlertRepository
 from idscore.alerting.severity import (
     DEFAULT_SEVERITY,
     SEVERITIES,
@@ -120,3 +123,50 @@ def filter_alert(
     if SEVERITIES.index(severity) < SEVERITIES.index(minimum):
         return f"severity: {severity} is below minimum {minimum}"
     return None
+
+
+@dataclass(frozen=True)
+class AlertResult:
+    """The stored alert or the reason a detection did not produce one."""
+
+    status: Literal["stored", "filtered", "rejected"]
+    alert: Alert | None = None
+    reason: str | None = None
+
+
+class AlertManager:
+    """Apply alert policy and persist accepted detection events."""
+
+    def __init__(
+        self,
+        repository: AlertRepository,
+        *,
+        priority_map: Mapping[int, str] | None = None,
+        fallback_severity: str = DEFAULT_SEVERITY,
+        minimum_severity: str = SEVERITIES[0],
+        suppressed_sids: Collection[int] = (),
+        window_seconds: float | None = None,
+    ) -> None:
+        self._repository = repository
+        self._priority_map = dict(priority_map) if priority_map is not None else None
+        self._fallback_severity = fallback_severity
+        self._minimum_severity = minimum_severity
+        self._suppressed_sids = frozenset(suppressed_sids)
+        self._window_seconds = window_seconds
+
+    def process(self, event: DetectionEvent) -> AlertResult:
+        """Validate and filter a detection before saving or aggregating its alert."""
+        alert, reason = build_alert(
+            event, priority_map=self._priority_map, fallback_severity=self._fallback_severity,
+        )
+        if alert is None:
+            return AlertResult(status="rejected", reason=reason)
+
+        reason = filter_alert(
+            alert, minimum_severity=self._minimum_severity, suppressed_sids=self._suppressed_sids,
+        )
+        if reason is not None:
+            return AlertResult(status="filtered", reason=reason)
+
+        stored = self._repository.save_or_aggregate(alert, window_seconds=self._window_seconds)
+        return AlertResult(status="stored", alert=stored)
