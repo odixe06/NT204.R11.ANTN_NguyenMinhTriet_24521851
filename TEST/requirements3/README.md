@@ -481,6 +481,9 @@ Lệnh 2, in Detection Event:
 
 ## T06: Indexer với `ip`, `tcp`, `udp` và any
 
+Phần dưới ghi lại kết quả trước khi tách chỉ mục theo phía port. Để kiểm thử phiên bản hiện
+tại, xem [T06 cập nhật](t06_indexer_update/).
+
 ### Mục tiêu
 
 1. Mỗi rule nằm đúng bucket của indexer theo protocol và port.

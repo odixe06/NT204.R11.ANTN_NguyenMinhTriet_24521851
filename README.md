@@ -276,12 +276,11 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
   `msg`, `sid` vẫn `valid`.
 - **Repository / index (quy ước của bài làm):** chỉ nhận rule `valid`; hai rule cùng `sid` thì giữ rule
   nạp trước (theo thứ tự `rule_files`), rule sau bị bỏ kèm cảnh báo (chưa chắc Snort xử lý thế nào;
-  `gid` chưa hỗ trợ nên chỉ xét `sid`). Index theo protocol rồi port (`exact`, `ranges`, `any`), rule
-  `ip` để list riêng và luôn là candidate của event TCP/UDP. **Không index theo IP**: phần lớn rule
-  dùng `any`, index CIDR cần prefix tree mà lợi ích không đáng; matcher kiểm tra IP. `candidates(event)`
-  tra cả `src_port` lẫn `dst_port` nên rule `<>` không bị sót, trả tập thừa theo thứ tự nạp; event
-  không có transport TCP/UDP không có candidate nào. `stats()` và `describe()` (theo `sid`) phục vụ
-  debug và báo cáo.
+  `gid` chưa hỗ trợ nên chỉ xét `sid`). Với từng protocol, index tách port nguồn và port đích,
+  mỗi phía chứa port đơn và range. Rule `->` vào phía tương ứng với điều kiện port đã chọn.
+  Rule `<>` vào cả hai phía. Nhóm `any` dùng chung trong một protocol và nhóm `ip` dùng chung
+  cho TCP/UDP. `candidates(event)` gộp kết quả, loại trùng và giữ thứ tự nạp. Matcher kiểm tra
+  IP và các điều kiện còn lại. `stats()` và `describe()` thống kê theo port, mỗi rule góp một lần.
 - **Matcher: flags và dsize (quy ước của bài làm):** `flags` không modifier khớp khi tập cờ của packet
   bằng đúng tập của rule (`flags:0` chỉ khớp gói không cờ nào); `+` khớp khi packet có đủ cờ của rule;
   `*` khớp khi có ít nhất một cờ; `!` khớp khi **không cờ nào của rule được bật** (tài liệu Snort hiểu
@@ -746,12 +745,14 @@ thiếu field hoặc sai kiểu; các script này chạy với `PYTHONPATH=.` t�
 - Thiết kế cấu trúc thư mục dự án
 - Kiểm tra syntax và logic của các đoạn code, cải thiện hoặc chỉnh sửa style code để tối ưu.
 
-#### Công cụ: GitHub Copilot + Claude Code
+#### Công cụ: GitHub Copilot + Claude Code + OpenAI Codex
 
 File có hỗ trợ AI: 
 - `idscore/capture/base.py`, `idscore/capture/pcap.py`, `idscore/capture/live.py`, `idscore/cli.py`, `main.py`, `idscore/parsers/application/dns.py`, `TEST/tc12_malformed_packet/gen_malformed.py`, `idscore/pipeline.py`, `idscore/utils/logger.py`
 - Các script tạo test cho các testcase trong TEST/requirements2.
 - Các file trong thư mục idscore/flow
+- OpenAI Codex hỗ trợ tối ưu tra cứu ứng viên theo phía port trong `idscore/detection/repository.py`
+  và kiểm thử thay đổi trong `TEST/requirements3/t06_indexer_update/indexer.py`.
 
 
 ## Tài liệu liên quan sử dụng trong quá trình làm

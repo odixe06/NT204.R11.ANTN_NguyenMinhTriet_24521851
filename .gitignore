@@ -219,3 +219,7 @@ __marimo__/
 
 logs/*
 !logs/.gitkeep
+
+AGENTS.md
+/requirements/
+/bonus_test/

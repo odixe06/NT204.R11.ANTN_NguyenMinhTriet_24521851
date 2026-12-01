@@ -11,8 +11,8 @@
 # loader không kiểm tra sid trùng giữa các rule nên repository xử lý khi nhận rule valid:
 # cảnh báo và giữ rule nạp trước, nếu không một sid sinh hai Detection Event
 #
-# index dựng một lần trong constructor, chỉ theo protocol và port (không theo IP: phần lớn rule dùng
-# any, index CIDR cần prefix tree mà lợi ích không đáng); bucket chỉ lưu số thứ tự nạp của rule
+# index dựng một lần trong constructor theo protocol, phía nguồn/đích và port;
+# bucket chỉ lưu số thứ tự nạp của rule, matcher kiểm tra IP
 #
 # repository KHÔNG được:
 #   - so khớp content, flags, dsize hay flow (việc của matcher)
@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 from idscore.models.event import Event
 from idscore.models.rule import (
+    RULE_DIR_BI,
     RULE_PROTO_IP,
     RULE_PROTO_TCP,
     RULE_PROTO_UDP,
@@ -35,12 +36,27 @@ from idscore.models.rule import (
 logger = logging.getLogger(__name__)
 
 
-# index theo port của một protocol; mỗi rule vào đúng một bucket, giá trị là số thứ tự nạp
 @dataclass
-class _PortIndex:
+class _PortBucket:
     exact: dict[int, list[int]] = field(default_factory=dict) # port đơn -> các rule
     ranges: list[tuple[int, int, int]] = field(default_factory=list) # (low, high, rule)
+
+
+@dataclass
+class _PortIndex:
+    src: _PortBucket = field(default_factory=_PortBucket)
+    dst: _PortBucket = field(default_factory=_PortBucket)
     any: list[int] = field(default_factory=list) # cả hai port đều any
+
+    def port_entries(self) -> tuple[dict[int, set[int]], set[tuple[int, int, int]]]:
+        # Giữ dạng thống kê theo port. Rule <> góp một lần dù có mặt ở cả hai phía.
+        exact: dict[int, set[int]] = {}
+        for bucket in (self.src, self.dst):
+            for port, positions in bucket.exact.items():
+                exact.setdefault(port, set()).update(positions)
+        ranges = set(self.src.ranges)
+        ranges.update(self.dst.ranges)
+        return exact, ranges
 
 
 def _is_single(port: PortRange | None) -> bool:
@@ -90,9 +106,8 @@ class RuleRepository:
             stats["indexed"], stats["skipped_not_valid"], stats["duplicate_sid"],
         )
 
-    # chọn bucket cho rule: port đơn (ưu tiên dst) > range (ưu tiên dst) > any
-    # chỉ index theo một bên là đủ vì rule cần cả hai port khớp; bước tra cứu sẽ tra cả
-    # src_port lẫn dst_port của event nên rule <> không cần xử lý riêng
+    # Chọn một điều kiện port: port đơn trước range, cùng loại ưu tiên đích.
+    # Rule <> cần tra điều kiện đó ở cả hai phía của event.
     def _add(self, rule: Rule) -> None:
         position = len(self._rules)
         self._rules.append(rule)
@@ -101,16 +116,24 @@ class RuleRepository:
             return
 
         index = self._tcp if rule.protocol == RULE_PROTO_TCP else self._udp
-        src, dst = rule.src_port, rule.dst_port
-        single = next((p for p in (dst, src) if _is_single(p)), None)
-        if single is not None:
-            index.exact.setdefault(single[0], []).append(position)
-            return
-        ranged = next((p for p in (dst, src) if p is not None), None)
-        if ranged is not None:
-            index.ranges.append((ranged[0], ranged[1], position))
-        else:
+        choices = (
+            (rule.dst_port, index.dst, index.src),
+            (rule.src_port, index.src, index.dst),
+        )
+        selected = next((choice for choice in choices if _is_single(choice[0])), None)
+        if selected is None:
+            selected = next((choice for choice in choices if choice[0] is not None), None)
+        if selected is None:
             index.any.append(position)
+            return
+
+        (low, high), forward, reverse = selected
+        buckets = (forward, reverse) if rule.direction == RULE_DIR_BI else (forward,)
+        for bucket in buckets:
+            if low == high:
+                bucket.exact.setdefault(low, []).append(position)
+            else:
+                bucket.ranges.append((low, high, position))
 
     # truy cập chỉ đọc: index dựng một lần, không có hàm thêm hay xóa rule
     @property
@@ -121,8 +144,7 @@ class RuleRepository:
         return len(self._rules)
 
     # tập rule ứng viên cho một event, theo thứ tự nạp; là tập thừa, matcher mới quyết định match thật
-    # không xét IP, direction, flow, flags, dsize, content, cũng không xét preprocess_status hay
-    # processing_action của event (bỏ qua event bị drop là việc của engine)
+    # Kiểm tra phía của port đã index. Matcher vẫn kiểm tra đầy đủ header và các option.
     def candidates(self, event: Event) -> list[Rule]:
         if event.transport_protocol == RULE_PROTO_TCP:
             index = self._tcp
@@ -134,13 +156,13 @@ class RuleRepository:
 
         found = set(self._ip_rules)
         found.update(index.any)
-        # tra cả src_port lẫn dst_port để rule <> không bị sót; port None thì bỏ qua phần có port cụ thể
-        ports = {p for p in (event.src_port, event.dst_port) if isinstance(p, int)}
-        for port in ports:
-            found.update(index.exact.get(port, ()))
-        for low, high, position in index.ranges:
-            if any(low <= port <= high for port in ports):
-                found.add(position)
+        for port, bucket in ((event.src_port, index.src), (event.dst_port, index.dst)):
+            if not isinstance(port, int) or isinstance(port, bool):
+                continue
+            found.update(bucket.exact.get(port, ()))
+            for low, high, position in bucket.ranges:
+                if low <= port <= high:
+                    found.add(position)
         # list mới mỗi lần gọi để nơi gọi sửa cũng không ảnh hưởng index
         return [self._rules[position] for position in sorted(found)]
 
@@ -148,10 +170,11 @@ class RuleRepository:
     # tổng rule ở mọi bucket cộng IP phải bằng indexed
     def stats(self) -> dict:
         def group(index: _PortIndex) -> dict:
+            exact, ranges = index.port_entries()
             return {
-                "exact_ports": len(index.exact),
-                "exact_rules": sum(len(v) for v in index.exact.values()),
-                "ranges": len(index.ranges),
+                "exact_ports": len(exact),
+                "exact_rules": sum(len(positions) for positions in exact.values()),
+                "ranges": len(ranges),
                 "any": len(index.any),
             }
 
@@ -170,9 +193,11 @@ class RuleRepository:
             return [self._rules[position].sid for position in positions]
 
         def group(index: _PortIndex) -> dict:
+            exact, ranges = index.port_entries()
             return {
-                "exact": {port: sids(index.exact[port]) for port in sorted(index.exact)},
-                "ranges": [[low, high, self._rules[pos].sid] for low, high, pos in index.ranges],
+                "exact": {port: sids(sorted(exact[port])) for port in sorted(exact)},
+                "ranges": [[low, high, self._rules[pos].sid]
+                           for low, high, pos in sorted(ranges, key=lambda entry: entry[2])],
                 "any": sids(index.any),
             }
 
