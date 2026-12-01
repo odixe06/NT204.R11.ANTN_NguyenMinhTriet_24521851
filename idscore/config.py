@@ -7,6 +7,8 @@ from typing import Any
 
 import yaml
 
+from idscore.alerting.severity import DEFAULT_SEVERITY, SEVERITIES, normalize_severity
+
 logger = logging.getLogger(__name__)
 
 POLICY_KEEP = "keep"
@@ -30,6 +32,13 @@ DEFAULTS: dict[str, Any] = {
         "rule_files": ["rules/local.rules"],
         "disabled_files": [],
         "disabled_sids": [],
+    },
+    "alert": {
+        "enabled": False,
+        "priority_map": None,
+        "fallback_severity": DEFAULT_SEVERITY,
+        "minimum_severity": SEVERITIES[0],
+        "suppressed_sids": [],
     },
 }
 
@@ -66,7 +75,26 @@ def _is_positive_int_list(value: Any) -> bool:
     return isinstance(value, list) and all(_is_positive_int(item) for item in value)
 
 
+def _is_severity(value: Any) -> bool:
+    try:
+        normalize_severity(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_priority_map(value: Any) -> bool:
+    return value is None or (
+        isinstance(value, dict)
+        and all(
+            _is_positive_int(priority) and _is_severity(severity)
+            for priority, severity in value.items()
+        )
+    )
+
+
 POLICY_EXPECTED = f"'{POLICY_KEEP}' or '{POLICY_DROP}'"
+SEVERITY_EXPECTED = "one of " + ", ".join(SEVERITIES)
 
 VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "parser.max_body_bytes": (_is_positive_int, "an integer greater than 0"),
@@ -77,6 +105,13 @@ VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "detection.rule_files": (_is_str_list, "a list of non-empty strings"),
     "detection.disabled_files": (_is_str_list, "a list of non-empty strings"),
     "detection.disabled_sids": (_is_positive_int_list, "a list of integers greater than 0"),
+    "alert.enabled": (lambda value: isinstance(value, bool), "a boolean"),
+    "alert.priority_map": (
+        _is_priority_map, "null or a mapping of positive integer priorities to severity labels",
+    ),
+    "alert.fallback_severity": (_is_severity, SEVERITY_EXPECTED),
+    "alert.minimum_severity": (_is_severity, SEVERITY_EXPECTED),
+    "alert.suppressed_sids": (_is_positive_int_list, "a list of integers greater than 0"),
 }
 
 

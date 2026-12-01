@@ -23,3 +23,11 @@ detection:
   disabled_files: []
   # sid của các rule bị tắt
   disabled_sids: []
+
+alert:
+  enabled: false
+  # null uses the built-in mapping. A custom mapping replaces it.
+  priority_map: null
+  fallback_severity: LOW
+  minimum_severity: LOW
+  suppressed_sids: []
