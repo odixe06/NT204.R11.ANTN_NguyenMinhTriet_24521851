@@ -337,6 +337,78 @@ gọi matcher cho từng rule và tạo một `DetectionEvent` cho mỗi rule kh
 engine vào CLI, ghi `detections.jsonl` và thêm thống kê cuối lượt chạy. Mọi thao tác so khớp
 diễn ra trên model nội bộ. CLI chịu trách nhiệm ghi output.
 
+## Bài tập 4. Alert và Report
+
+### Tạo và lưu alert
+
+Khi bật Alert, CLI chuyển từng `DetectionEvent` cho [Alert Manager](idscore/alerting/manager.py) và vẫn ghi `detections.jsonl`. Manager kiểm tra SID, message, timestamp, IP, transport protocol và các trường tùy chọn có giá trị. Detection không hợp lệ bị từ chối kèm lý do. Detection hợp lệ được ánh xạ severity rồi lọc theo SID hoặc ngưỡng severity trước khi lưu.
+
+Mỗi [alert](idscore/models/alert.py) mới có `alert_id` dạng UUID, `sid`, `msg`, `severity`, `src_ip`, `dst_ip` và `protocol`. Các trường `src_port`, `dst_port`, `application_protocol`, `flow_id` và `classtype` có thể là `null`. `timestamp`, `first_seen` và `last_seen` dùng Unix timestamp theo giây. Khi tạo nhóm, ba mốc bằng nhau và `count = 1`.
+
+[Kho SQLite](idscore/alerting/repository.py) gom theo `(sid, src_ip, dst_ip)` trong cửa sổ `[first_seen, first_seen + window_seconds)`. Khi gộp, nhóm giữ ID và dữ liệu của detection mở nhóm, tăng `count` và cập nhật `last_seen` bằng mốc lớn hơn. Khi không còn nhóm phù hợp hoặc đã tắt gom nhóm, kho tạo hàng mới. `AlertRepository.query()` hỗ trợ kết hợp khoảng thời gian theo `first_seen`, severity, SID, IP nguồn và IP đích.
+
+### Cấu hình Alert và Report
+
+Đặt `alert.enabled: true` trong YAML dùng khi capture. YAML chỉ cần khai báo các giá trị muốn đổi. Các mặc định nằm trong [config/default.yaml](config/default.yaml).
+
+| Key | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `alert.enabled` | `false` | Bật lưu alert khi đọc PCAP hoặc bắt gói trực tiếp |
+| `alert.priority_map` | `null` | Dùng mapping tích hợp `1 → CRITICAL`, `2 → HIGH`, `3 → MEDIUM`, `4 → LOW`. Mapping YAML tùy chỉnh thay thế toàn bộ mapping tích hợp |
+| `alert.fallback_severity` | `LOW` | Severity khi priority thiếu hoặc ngoài mapping |
+| `alert.minimum_severity` | `LOW` | Mức thấp nhất được lưu, tính cả alert bằng ngưỡng |
+| `alert.suppressed_sids` | `[]` | Danh sách SID bị lọc khỏi kho alert |
+| `alert.aggregation.enabled` | `true` | Bật gom nhóm các detection lặp |
+| `alert.aggregation.window_seconds` | `60` | Độ dài cửa sổ tính từ `first_seen`, theo giây |
+| `alert.storage.type` | `sqlite` | Kiểu kho lưu alert |
+| `alert.storage.path` | `logs/alerts.sqlite3` | Đường dẫn SQLite, tính từ thư mục chạy lệnh nếu là đường dẫn tương đối |
+| `alert.console_output` | `false` | In một dòng trên `stderr` sau mỗi lần lưu hoặc cập nhật alert |
+| `report.top_n` | `10` | Số mục tối đa trong mỗi bảng xếp hạng, nhận số nguyên dương |
+
+### Xuất báo cáo
+
+`python main.py report` đọc kho SQLite hiện có ở chế độ chỉ đọc. Dùng `--config` trỏ đến YAML có `alert.storage.path` của lượt capture. `--from` và `--to` là hai mốc ISO 8601 bắt buộc. Mốc không có offset được hiểu là UTC. Báo cáo chọn nhóm có `first_seen` trong `[from, to)`.
+
+`--format text` là định dạng mặc định. Chọn `--format json` để xuất JSON. Chương trình ghi ra stdout hoặc ghi vào file khi có `--output`. File báo cáo phải khác kho alert và file cấu hình.
+
+| Trường JSON | Ý nghĩa |
+| --- | --- |
+| `from_time`, `to_time` | Hai mốc của kỳ báo cáo, theo Unix timestamp tính bằng giây |
+| `total_alerts`, `total_count` | Số nhóm trong kỳ và tổng `count` của các nhóm đó |
+| `severity_counts` | Số nhóm theo severity, luôn có đủ bốn mức kể cả khi bằng 0 |
+| `top_sids`, `top_classtypes`, `top_src_ips`, `top_dst_ips` | Danh sách cặp `[giá trị, số nhóm]`, xếp giảm dần theo số nhóm. Khi đồng hạng, SID tăng theo số, các khóa còn lại tăng theo thứ tự chuỗi. Classtype thiếu được bỏ qua |
+| `transport_protocol_counts`, `application_protocol_counts` | Số nhóm theo từng giao thức, với `UNKNOWN` cho giá trị thiếu |
+| `alerts_per_hour` | Số nhóm bắt đầu ở mỗi giờ UTC. Khóa JSON là Unix timestamp của đầu giờ, dạng chuỗi. Báo cáo text hiển thị giờ ở dạng ISO 8601 |
+
+Khoảng rỗng hợp lệ trả hai tổng bằng 0 và đủ bốn mức severity. Các bảng còn lại rỗng và hiển thị `No data` trong bản text.
+
+Lệnh `report` trả mã `0` khi xuất thành công, kể cả với khoảng rỗng. Mã `1` báo lỗi cấu hình, đọc kho hoặc ghi báo cáo. Mã `2` báo đối số không hợp lệ, ví dụ `--from` bằng hoặc muộn hơn `--to`.
+
+### Ví dụ tạo alert rồi xuất báo cáo
+
+Từ thư mục gốc dự án, chạy lại PCAP mẫu TC01 trong một thư mục riêng dưới `bonus_test/`. Cấu hình TC01 đã bật Alert và trỏ đến `alerts.sqlite3` trong thư mục chạy lệnh. Ví dụ in báo cáo text rồi ghi `report.json` từ cùng kho.
+
+```bash
+REPO=$PWD
+D="$REPO/TEST/requirements4/t01_alert_creation"
+mkdir -p "$REPO/bonus_test"
+RUN=$(mktemp -d "$REPO/bonus_test/alert_report.XXXXXX")
+cp "$D/config.yaml" "$D/test.rules" "$RUN/"
+
+(
+  set -e
+  cd "$RUN"
+  python "$REPO/main.py" --pcap "$D/input.pcap" --config config.yaml
+  python "$REPO/main.py" report --config config.yaml \
+    --from 2026-11-15T00:00:00Z --to 2026-11-15T00:01:00Z
+  python "$REPO/main.py" report --config config.yaml \
+    --from 2026-11-15T00:00:00Z --to 2026-11-15T00:01:00Z \
+    --format json --output report.json
+)
+```
+
+Kỳ báo cáo này có `total_alerts = 2` và `total_count = 2`. Hai alert đều có severity `HIGH`. Các file SQLite, JSON và log của lượt chạy nằm trong `$RUN`.
+
 ## Pipeline xử lý
 
 ```text
@@ -404,6 +476,8 @@ diễn ra trên model nội bộ. CLI chịu trách nhiệm ghi output.
   được chặn và đếm vào `rule_errors`, các rule khác và packet sau vẫn chạy tiếp.
 - Core Engine làm việc với `Event` và `FlowContext` trong bộ nhớ, không truy cập packet của Scapy.
   Payload thô (`Event.payload`) được chép sẵn lúc parse TCP/UDP và không ghi vào `events.jsonl`.
+- Khi bật Alert, CLI chuyển Detection Event vào Alert Manager để lọc, gom nhóm và lưu SQLite.
+  Lệnh `report` tổng hợp dữ liệu từ kho SQLite sau lượt capture.
 
 ## Cài đặt
 
@@ -469,7 +543,8 @@ cat "$OUT/detections.jsonl"
 
 ### Cấu hình
 
-`config/default.yaml`:
+Các nhóm cấu hình capture và detection trong `config/default.yaml` được minh họa bên dưới.
+Xem thêm [cấu hình Alert và Report](#cấu-hình-alert-và-report).
 
 ```yaml
 # giới hạn nội dung phần body parser lưu lại vào event
@@ -538,7 +613,7 @@ Detection: events_evaluated=12 events_skipped=0 events_failed=0 candidates_total
 | exit code | trường hợp |
 | --- | --- |
 | 0 | chạy hết nguồn, hoặc người dùng bấm `Ctrl+C` |
-| 1 | lỗi nguồn capture `CaptureError`, lỗi ghi file output `OSError`, config không hợp lệ, không dựng được detection engine, hoặc hai trong ba file `--output`, `--flow-output`, `--detection-output` trùng nhau |
+| 1 | lỗi nguồn capture `CaptureError`, lỗi ghi file output `OSError`, config không hợp lệ, không dựng được detection engine, lỗi mở kho Alert khi đã bật, hoặc đường dẫn các file đầu ra xung đột |
 
 Output JSONL được ghi vào các file riêng. Ngoài ba dòng tổng kết, terminal hiển thị log mức
 `WARNING` trở lên. File runtime log lưu thêm chi tiết và traceback.
@@ -736,6 +811,7 @@ Testcase cùng input, output và log nằm trong [TEST/](TEST/):
 | Bài tập 1 | 12, `tc01` đến `tc12` | [TEST/requirements1/README.md](TEST/requirements1/README.md) |
 | Bài tập 2 | 14, `t01` đến `t14` | [TEST/requirements2/README.md](TEST/requirements2/README.md) |
 | Bài tập 3 | 14, `t01` đến `t14` | [TEST/requirements3/README.md](TEST/requirements3/README.md) |
+| Bài tập 4 | 14, `t01` đến `t14` | [TEST/requirements4/README.md](TEST/requirements4/README.md) |
 
 Mỗi testcase bài 2 là một thư mục gồm `input.pcap`, `events.jsonl`, `flows.jsonl`,
 `run_log.txt` và script tạo input khi cần. Riêng t05, t06, t14 dùng thêm event giả đưa thẳng
