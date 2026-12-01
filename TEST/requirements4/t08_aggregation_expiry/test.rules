@@ -1,0 +1,2 @@
+# All four queries match the same rule and use the same aggregation key.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC08 DNS aggregation expiry"; content:"|07|example|04|test|00|"; priority:2; sid:4080001; rev:1;)

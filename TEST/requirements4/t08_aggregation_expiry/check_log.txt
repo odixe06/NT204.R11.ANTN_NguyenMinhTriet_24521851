@@ -1,0 +1,13 @@
+Alert f25ff744-8cb9-4b73-acb3-0158f6f9dbdd [HIGH] sid=4080001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.0 msg='TC08 DNS aggregation expiry'
+Alert f25ff744-8cb9-4b73-acb3-0158f6f9dbdd [HIGH] sid=4080001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=2 last_seen=1794700804.0 msg='TC08 DNS aggregation expiry'
+Alert ead14943-809b-4824-b3c4-b6abe0e6c719 [HIGH] sid=4080001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700805.0 msg='TC08 DNS aggregation expiry'
+Alert 0affb78f-75a0-4754-a4bb-31b554c89eb1 [HIGH] sid=4080001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700811.0 msg='TC08 DNS aggregation expiry'
+Total packets: 4 (OK 4, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 1, flows timed out: 0
+Detection: events_evaluated=4 events_skipped=0 events_failed=0 candidates_total=4 avg_candidates=1.0 rules_indexed=1 matches_total=4 detections_written=4 rule_errors=0
+All detections share one key and exercise both the end boundary and expiry: PASS
+Group first_seen=1794700800.0, last_seen=1794700804.0, count=2
+Group first_seen=1794700805.0, last_seen=1794700805.0, count=1
+Group first_seen=1794700811.0, last_seen=1794700811.0, count=1
+A new alert ID is created at the end boundary and after expiry: PASS
+TC08 aggregation expiry: PASS
