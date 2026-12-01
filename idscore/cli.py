@@ -2,12 +2,16 @@
 
 import argparse # thư viện xử lý tham số cli
 import logging
+import sqlite3
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
+from idscore.alerting.manager import AlertManager
+from idscore.alerting.repository import AlertRepository
 from idscore.capture.base import BaseCapture, CaptureError
 from idscore.capture.live import LiveCapture
 from idscore.capture.pcap import PcapCapture
@@ -112,6 +116,53 @@ def build_engine(config: dict[str, Any]) -> EvaluationEngine:
         # phân biệt "không có rule" với "có rule nhưng không khớp"
         logger.warning("No valid rule is indexed, detection will not report anything")
     return EvaluationEngine(repository)
+
+
+@contextmanager
+def build_alert_manager(
+    config: dict[str, Any], args: argparse.Namespace,
+) -> Iterator[AlertManager | None]:
+    """Open the configured alert store for the lifetime of the alert manager."""
+    settings = config["alert"]
+    if not settings["enabled"]:
+        yield None
+        return
+
+    storage_path = settings["storage"]["path"]
+    try:
+        database = Path(storage_path).resolve()
+        for option, path in (
+            ("--output", args.output),
+            ("--flow-output", args.flow_output),
+            ("--detection-output", args.detection_output),
+            ("--log-file", args.log_file),
+            ("--pcap", args.pcap),
+            ("--config", args.config),
+        ):
+            if path is None:
+                continue
+            other = Path(path).resolve()
+            if database == other or (
+                database.exists() and other.exists() and database.samefile(other)
+            ):
+                raise ConfigError(
+                    f"alert.storage.path and {option} must be different files: '{database}'"
+                )
+
+        repository = AlertRepository(database)
+    except (OSError, RuntimeError, sqlite3.Error) as error:
+        raise ConfigError(f"Cannot open alert storage '{storage_path}': {error}") from error
+
+    aggregation = settings["aggregation"]
+    with closing(repository):
+        yield AlertManager(
+            repository,
+            priority_map=settings["priority_map"],
+            fallback_severity=settings["fallback_severity"],
+            minimum_severity=settings["minimum_severity"],
+            suppressed_sids=settings["suppressed_sids"],
+            window_seconds=aggregation["window_seconds"] if aggregation["enabled"] else None,
+        )
 
 
 # nếu xử lý một packet thất bại -> vẫn ghi message trong json L và gán MALFORMED
