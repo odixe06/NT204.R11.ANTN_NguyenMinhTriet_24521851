@@ -54,18 +54,37 @@ def _alert_from_row(row: sqlite3.Row) -> Alert:
     return Alert(**dict(row))
 
 
-class AlertRepository:
-    """Open a SQLite alert database and initialize its schema."""
-
-    def __init__(self, path: str | Path) -> None:
-        database = Path(path)
-        database.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(database)
+def _open_read_only(database: Path) -> sqlite3.Connection:
+    uri = f"{database.absolute().as_uri()}?mode=ro"
+    try:
+        connection = sqlite3.connect(uri, uri=True)
         try:
-            connection.executescript(_SCHEMA)
+            connection.execute("SELECT * FROM alerts LIMIT 0").close()
         except BaseException:
             connection.close()
             raise
+    except sqlite3.Error as error:
+        raise sqlite3.OperationalError(
+            f"Cannot open alert database '{database}' in read-only mode: {error}"
+        ) from error
+    return connection
+
+
+class AlertRepository:
+    """Open a SQLite alert database for writing or read-only queries."""
+
+    def __init__(self, path: str | Path, *, read_only: bool = False) -> None:
+        database = Path(path)
+        if read_only:
+            connection = _open_read_only(database)
+        else:
+            database.parent.mkdir(parents=True, exist_ok=True)
+            connection = sqlite3.connect(database)
+            try:
+                connection.executescript(_SCHEMA)
+            except BaseException:
+                connection.close()
+                raise
         connection.row_factory = sqlite3.Row
         self._connection = connection
 
