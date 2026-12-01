@@ -1,0 +1,12 @@
+# Run from a directory containing this configuration and test.rules.
+detection:
+  rule_files:
+    - test.rules
+
+alert:
+  enabled: true
+  aggregation:
+    enabled: false
+  storage:
+    path: alerts.sqlite3
+  console_output: true

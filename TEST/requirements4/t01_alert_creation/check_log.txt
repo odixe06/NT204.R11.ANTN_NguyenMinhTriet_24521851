@@ -1,0 +1,9 @@
+Alert ca3ab0cd-4f69-4f7b-86b9-5638f8f61552 [HIGH] sid=4010001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.0 msg='TC01 DNS query alert'
+Alert d8e2ca30-9416-49c1-a4d5-28fe1b5b0d6c [HIGH] sid=4010001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.5 msg='TC01 DNS query alert'
+Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 1, flows timed out: 0
+Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=2 avg_candidates=1.0 rules_indexed=1 matches_total=2 detections_written=2 rule_errors=0
+Two valid Detection Events belong to the same DNS flow: PASS
+Both alerts contain all expected fields and count=1: PASS
+Alert IDs are distinct UUIDs and match the console output: PASS
+TC01 alert creation: PASS

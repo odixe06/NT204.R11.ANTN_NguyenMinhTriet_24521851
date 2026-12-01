@@ -1,0 +1,2 @@
+# TC01: match the DNS query for example.test.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC01 DNS query alert"; content:"|07|example|04|test|00|"; classtype:misc-activity; priority:2; sid:4010001; rev:1;)
