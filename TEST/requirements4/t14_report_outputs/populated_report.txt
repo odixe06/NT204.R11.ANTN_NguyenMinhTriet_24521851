@@ -1,0 +1,38 @@
+IDS SECURITY REPORT
+Period (UTC): [2026-11-15T00:00:00Z, 2026-11-15T02:00:00Z)
+Total alerts: 3
+Total detections represented: 7
+
+Severity counts
+  LOW: 0
+  MEDIUM: 1
+  HIGH: 2
+  CRITICAL: 0
+
+Top rule SIDs
+  4140002: 2
+  4140001: 1
+
+Top classification types
+  misc-activity: 2
+  policy-violation: 1
+
+Top source IPs
+  192.0.2.14: 2
+  192.0.2.15: 1
+
+Top destination IPs
+  198.51.100.53: 2
+  198.51.100.80: 1
+
+Transport protocol counts
+  TCP: 1
+  UDP: 2
+
+Application protocol counts
+  DNS: 2
+  HTTP: 1
+
+Alerts per hour (UTC)
+  2026-11-15T00:00:00Z: 2
+  2026-11-15T01:00:00Z: 1

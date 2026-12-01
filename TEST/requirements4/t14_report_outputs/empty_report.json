@@ -1,0 +1,19 @@
+{
+  "from_time": 1794711600.0,
+  "to_time": 1794715200.0,
+  "total_alerts": 0,
+  "total_count": 0,
+  "severity_counts": {
+    "LOW": 0,
+    "MEDIUM": 0,
+    "HIGH": 0,
+    "CRITICAL": 0
+  },
+  "top_sids": [],
+  "top_classtypes": [],
+  "top_src_ips": [],
+  "top_dst_ips": [],
+  "transport_protocol_counts": {},
+  "application_protocol_counts": {},
+  "alerts_per_hour": {}
+}

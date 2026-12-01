@@ -1,0 +1,64 @@
+{
+  "from_time": 1794700800.0,
+  "to_time": 1794708000.0,
+  "total_alerts": 3,
+  "total_count": 7,
+  "severity_counts": {
+    "LOW": 0,
+    "MEDIUM": 1,
+    "HIGH": 2,
+    "CRITICAL": 0
+  },
+  "top_sids": [
+    [
+      4140002,
+      2
+    ],
+    [
+      4140001,
+      1
+    ]
+  ],
+  "top_classtypes": [
+    [
+      "misc-activity",
+      2
+    ],
+    [
+      "policy-violation",
+      1
+    ]
+  ],
+  "top_src_ips": [
+    [
+      "192.0.2.14",
+      2
+    ],
+    [
+      "192.0.2.15",
+      1
+    ]
+  ],
+  "top_dst_ips": [
+    [
+      "198.51.100.53",
+      2
+    ],
+    [
+      "198.51.100.80",
+      1
+    ]
+  ],
+  "transport_protocol_counts": {
+    "TCP": 1,
+    "UDP": 2
+  },
+  "application_protocol_counts": {
+    "DNS": 2,
+    "HTTP": 1
+  },
+  "alerts_per_hour": {
+    "1794700800": 2,
+    "1794704400": 1
+  }
+}

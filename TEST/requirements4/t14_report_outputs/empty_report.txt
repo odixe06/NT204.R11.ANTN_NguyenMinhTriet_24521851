@@ -1,0 +1,31 @@
+IDS SECURITY REPORT
+Period (UTC): [2026-11-15T03:00:00Z, 2026-11-15T04:00:00Z)
+Total alerts: 0
+Total detections represented: 0
+
+Severity counts
+  LOW: 0
+  MEDIUM: 0
+  HIGH: 0
+  CRITICAL: 0
+
+Top rule SIDs
+  No data
+
+Top classification types
+  No data
+
+Top source IPs
+  No data
+
+Top destination IPs
+  No data
+
+Transport protocol counts
+  No data
+
+Application protocol counts
+  No data
+
+Alerts per hour (UTC)
+  No data

@@ -1,0 +1,3 @@
+populated: JSON matches the fixture; text agrees on all 8 statistics sections: PASS
+empty: JSON matches the fixture; text agrees on all 8 statistics sections: PASS
+TC14 report outputs: PASS
