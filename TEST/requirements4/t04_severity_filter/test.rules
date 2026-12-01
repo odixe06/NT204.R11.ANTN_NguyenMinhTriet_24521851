@@ -1,0 +1,4 @@
+# Match the same DNS query at severities below, at, and above HIGH.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC04 below minimum severity"; content:"|07|example|04|test|00|"; priority:3; sid:4040001; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC04 equal to minimum severity"; content:"|07|example|04|test|00|"; priority:2; sid:4040002; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC04 above minimum severity"; content:"|07|example|04|test|00|"; priority:1; sid:4040003; rev:1;)

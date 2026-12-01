@@ -1,0 +1,1 @@
+{"flow_id":"a538cb4dc59f7164","protocol":"UDP","application_protocol":"DNS","a_ip":"192.0.2.1","a_port":53000,"b_ip":"198.51.100.53","b_port":53,"start_time":1794700800.0,"last_seen":1794700800.5,"duration":0.5,"packet_count":2,"byte_count":116,"fwd_packet_count":2,"fwd_byte_count":116,"bwd_packet_count":0,"bwd_byte_count":0,"end_reason":"end_of_capture"}

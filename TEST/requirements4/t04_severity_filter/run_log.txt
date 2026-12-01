@@ -1,0 +1,7 @@
+2026-12-01 16:54:02,112 INFO idscore.detection.loader: Rules loaded: files=1 failed_files=0 valid=3 invalid=0 unsupported=0 disabled=0
+2026-12-01 16:54:02,112 INFO idscore.detection.repository: Rules indexed: indexed=3 skipped_not_valid=0 duplicate_sid=0
+2026-12-01 16:54:02,112 INFO idscore.cli: Reading from pcap 'input.pcap', writing events to 'events.jsonl', flows to 'flows.jsonl' and detections to 'detections.jsonl'
+2026-12-01 16:54:02,113 INFO idscore.cli: Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+2026-12-01 16:54:02,113 INFO idscore.cli: Dropped events: 0, flows created: 1, flows timed out: 0
+2026-12-01 16:54:02,113 INFO idscore.cli: Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=6 avg_candidates=3.0 rules_indexed=3 matches_total=6 detections_written=6 rule_errors=0
+2026-12-01 16:54:02,113 INFO idscore.cli: Matches by sid: 4040001=2 4040002=2 4040003=2
