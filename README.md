@@ -2,12 +2,13 @@
 
 **Bài tập lớn của sinh viên Nguyễn Minh Triết - môn IDPS - lớp NT204.R11.ANTN.**
 
-Hệ thống IDS viết bằng Python, hiện gồm hai phần đã hoàn thành:
+Hệ thống IDS viết bằng Python, hiện gồm ba phần đã hoàn thành.
 
 | phần | module | output |
 | --- | --- | --- |
 | Bài tập 1 | Packet Capture & Parser | `events.jsonl`: mỗi packet một event |
 | Bài tập 2 | Decoder, Preprocessor, Flow/Connection Tracker | `events.jsonl` được bổ sung field decode, preprocess, flow; `flows.jsonl`: mỗi flow một dòng |
+| Bài tập 3 | Core Engine và so khớp rule theo cú pháp Snort được hỗ trợ | `detections.jsonl` có một Detection Event cho mỗi rule khớp một packet |
 
 ## Module Packet Capture & Parser
 
@@ -195,7 +196,13 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
 | `end_of_capture` | flow còn mở khi hết pcap hoặc dừng live capture |
 | `new_connection` | flow TCP đã `CLOSED` hoặc `RESET` mà gặp `SYN` mới cùng 5-tuple |
 
-## Module Detection: model dữ liệu
+## Bài tập 3. Core Engine và so khớp rule
+
+Core Engine nhận `Event` đã qua Decoder và Preprocessor cùng `FlowContext` của packet hiện tại.
+Rule được nạp và lập chỉ mục một lần trước vòng xử lý. `EvaluationEngine` lấy các rule ứng viên,
+gọi matcher cho từng rule và tạo một `DetectionEvent` cho mỗi rule khớp.
+
+### Model dữ liệu
 
 - `idscore/models/rule.py`: `Rule` có trạng thái `valid`, `invalid`, `unsupported` kèm
   `source_file`, `line_no`, `raw`, `reasons` để chỉ ra rule nằm ở đâu và vì sao bị loại.
@@ -210,9 +217,21 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
 - `idscore/models/detection.py`: `DetectionEvent` lấy `timestamp` từ event (không dùng giờ hệ
   thống), có `packet_id` để tra về `events.jsonl`, và `to_dict()` nên dùng lại được
   `JsonlWriter`. Khác `Event.to_dict`, `to_dict()` của detection event luôn giữ đủ các key,
-  thiếu giá trị (`priority`, `classtype`, `flow_id`, ...) thì ghi `null`, để schema cố định. Pattern `bytes` được ghi dạng đọc được, byte không in được viết là `|41 42|`.
+  thiếu giá trị (`priority`, `classtype`, `flow_id`, ...) thì ghi `null`, để schema cố định. Pattern
+  `bytes` được ghi dạng đọc được, chẳng hạn byte NUL được viết là `|00|`.
 
-### File rule và các module detection
+### Cú pháp rule được hỗ trợ
+
+| Nhóm | Cú pháp |
+| --- | --- |
+| Header | `alert`, protocol `tcp`/`udp`/`ip`, IPv4 đơn/CIDR/`any`, port đơn/range/`any`, hướng `->` và `<>` |
+| Định danh | `msg`, `sid`, `rev` |
+| Content | `content`, `nocase`, `offset`, `depth`, `distance`, `within` |
+| Packet | `flags` cho TCP, `dsize` |
+| Flow | `to_server`, `to_client`, `established`, `not_established` trong option `flow` |
+| Phân loại | `classtype`, `priority` |
+
+### Nạp, lập chỉ mục và so khớp rule
 
 - **Định dạng file `.rules` (quy ước của bài làm):** mỗi rule nằm trên **một dòng**; dòng trống
   và dòng bắt đầu bằng `#` bị bỏ qua. Không hỗ trợ rule trải nhiều dòng.
@@ -220,11 +239,9 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
   từ 1000000 trở lên (dải dành cho rule tự viết theo quy ước Snort). Mỗi rule có comment ghi
   packet kỳ vọng match trong pcap nào của `TEST/`. Rule sai cú pháp hoặc ngoài phạm vi dùng
   cho testcase được đặt trong file riêng ở `TEST/`, không để lẫn vào file mặc định.
-- Bộ 7 rule mẫu gộp lại dùng `tcp`/`udp`/`ip`, IP `any`/đơn/CIDR, port `any`/đơn/range, `->` và
-  `<>`, `msg`/`sid`/`rev`, `content` có và không `nocase`, `offset`, `depth`, hai `content` với
-  `distance`/`within`, `flags`, `dsize` (`<>`, `<=>`, `0`), `flow` (`to_server`, `to_client`,
-  `established`, `not_established`), `classtype`, `priority`.
-- File được đọc dạng bytes, bỏ BOM UTF-8 đầu file, tách dòng theo `\n`/`\r\n` nên `line_no` khớp số
+- Bộ mặc định có 7 rule mẫu. [`rules/parser_check.rules`](rules/parser_check.rules) là bộ riêng
+  để đối chiếu kết quả parse các rule hợp lệ, sai cú pháp và ngoài phạm vi.
+- File được đọc dạng bytes, bỏ BOM UTF-8 đầu file, tách dòng theo `\n`, `\r\n` hoặc `\r` nên `line_no` khớp số
   dòng trong editor. Mỗi dòng được decode UTF-8 riêng: dòng sai encoding chỉ làm rule đó `invalid`,
   các dòng khác vẫn được nạp. Chỉ dòng **bắt đầu** bằng `#` là comment, `#` giữa dòng (như
   `content:"#"`) được giữ nguyên.
@@ -276,11 +293,14 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
   `msg`, `sid` vẫn `valid`.
 - **Repository / index (quy ước của bài làm):** chỉ nhận rule `valid`; hai rule cùng `sid` thì giữ rule
   nạp trước (theo thứ tự `rule_files`), rule sau bị bỏ kèm cảnh báo (chưa chắc Snort xử lý thế nào;
-  `gid` chưa hỗ trợ nên chỉ xét `sid`). Với từng protocol, index tách port nguồn và port đích,
-  mỗi phía chứa port đơn và range. Rule `->` vào phía tương ứng với điều kiện port đã chọn.
+  `gid` chưa hỗ trợ nên chỉ xét `sid`). Với từng protocol, index tách port nguồn và port đích.
+  Khi chọn điều kiện để lập chỉ mục, port đơn được ưu tiên hơn range. Nếu hai phía cùng loại,
+  ưu tiên phía đích. Rule `->` vào bucket của phía đã chọn.
   Rule `<>` vào cả hai phía. Nhóm `any` dùng chung trong một protocol và nhóm `ip` dùng chung
   cho TCP/UDP. `candidates(event)` gộp kết quả, loại trùng và giữ thứ tự nạp. Matcher kiểm tra
-  IP và các điều kiện còn lại. `stats()` và `describe()` thống kê theo port, mỗi rule góp một lần.
+  đầy đủ IP, port và hướng. Ví dụ, rule TCP `->` có đích 80 được đưa vào danh sách ứng viên
+  cho `40000 → 80`. Gói `80 → 40000` có thể lấy rule `<>` dùng port 80. `stats()` và
+  `describe()` thống kê theo port, mỗi rule góp một lần.
 - **Matcher: flags và dsize (quy ước của bài làm):** `flags` không modifier khớp khi tập cờ của packet
   bằng đúng tập của rule (`flags:0` chỉ khớp gói không cờ nào); `+` khớp khi packet có đủ cờ của rule;
   `*` khớp khi có ít nhất một cờ; `!` khớp khi **không cờ nào của rule được bật** (tài liệu Snort hiểu
@@ -293,7 +313,9 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
     `established`. `established` của TCP là `state == ESTABLISHED` (không tính `CLOSING`, nên gói FIN và
     dữ liệu sau FIN đầu tiên không khớp; chưa chắc Snort xử lý giai đoạn đóng thế nào); của UDP là flow đã
     có packet cả hai chiều.
-  - Content tìm trong `Event.payload`; `nocase` chỉ đổi chữ ASCII. Content không có modifier vị trí tìm trên
+  - Content tìm trong payload TCP/UDP của từng packet ở `Event.payload`. Dữ liệu HTTP/DNS/SMTP đã
+    decode và URI đã chuẩn hóa vẫn nằm trong `Event` để tra cứu. `nocase` chỉ đổi chữ ASCII.
+    Content không có modifier vị trí tìm trên
     toàn payload; `offset`/`depth` tính `[offset, offset + depth)`; `distance`/`within` tính từ cuối lần khớp
     trước, `within` đo từ chỗ bắt đầu tìm (`cursor + distance`), cách hiểu này chưa chắc giống Snort khi
     `distance` khác 0. `offset`/`distance` âm được kẹp về 0.
@@ -302,20 +324,18 @@ Flow bắt đầu giữa chừng, tức packet đầu không phải `SYN`, giữ
 - Việc đánh `invalid` (ví dụ rule `ip` có port khác `any`) thuộc Rule Parser & Validator,
   loader chỉ đọc file và chuyển từng dòng sang parser.
 
-| file trong `idscore/detection/` | module của đề | input → output |
+| File trong `idscore/detection/` | Trách nhiệm | Commit tiêu biểu |
 | --- | --- | --- |
-| `loader.py` | Rule Loader | config `detection` → `list[Rule]` |
-| `rule_parser.py` | Rule Parser & Validator | một dòng rule → `Rule` (valid/invalid/unsupported) |
-| `repository.py` | Rule Repository / Indexer | rule valid → rule ứng viên theo protocol và port |
-| `matcher.py` | Rule Matching Engine | `Rule`, `Event`, `FlowContext` → danh sách match hoặc `None` |
-| `engine.py` | Rule Evaluation Engine | `Event`, `FlowContext` → `list[DetectionEvent]` |
-| `generator.py` | Detection Event Generator | rule đã khớp → `DetectionEvent` |
+| [`loader.py`](idscore/detection/loader.py) | Chọn file theo config, tách dòng, lọc SID bị tắt và log kết quả nạp | `9fba06e`, `b96635f`, `ec417d8`, `21690e6` |
+| [`rule_parser.py`](idscore/detection/rule_parser.py) | Chuyển từng dòng rule thành `Rule` với trạng thái và lý do | `e275bda`, `7f6f38b`, `6fae884`, `1cd68cd` |
+| [`repository.py`](idscore/detection/repository.py) | Lưu rule hợp lệ, loại SID trùng và trả ứng viên theo protocol, phía port và port | `e5c9912`, `4f4170c`, `48b77ea` |
+| [`matcher.py`](idscore/detection/matcher.py) | Kiểm tra header, flags, dsize, flow rồi content. Trả vị trí match hoặc `None` | `ccc719c`, `3a91dcb`, `fa93c70` |
+| [`engine.py`](idscore/detection/engine.py) | Đánh giá toàn bộ ứng viên theo thứ tự nạp, cô lập lỗi từng rule và đếm kết quả | `d62285b`, `a847992` |
+| [`generator.py`](idscore/detection/generator.py) | Tạo một `DetectionEvent` từ rule đã khớp và dữ liệu của packet | `cdc1d0d` |
 
-Phụ thuộc đi một chiều: `loader` gọi `rule_parser`, kết quả được đưa vào `repository`; `engine`
-dùng `repository`, `matcher`, `generator`. `matcher` không import `generator`, không in cảnh
-báo, không sửa `Event` hay `FlowContext`. Không module nào trong `detection/` import Scapy,
-vì Core Engine chỉ đọc `Event.payload` đã chép sẵn lúc parse. Hiện các file này mới chỉ có
-comment mô tả hợp đồng của từng module.
+`FlowContext` được thêm ở `f8ea22b`. Các commit `af92a82`, `5f1f207` và `06aa245` nối
+engine vào CLI, ghi `detections.jsonl` và thêm thống kê cuối lượt chạy. Mọi thao tác so khớp
+diễn ra trên model nội bộ. CLI chịu trách nhiệm ghi output.
 
 ## Pipeline xử lý
 
@@ -356,7 +376,7 @@ comment mô tả hợp đồng của từng module.
 │  Khởi động: Rule Loader → Rule Parser & Validator            │
 │             → Rule Repository / Indexer (nạp một lần)        │
 │                                                              │
-│ 10. Evaluation Engine → rule ứng viên theo protocol + port,  │
+│ 10. Evaluation Engine → ứng viên theo protocol và phía port │
 │                         bỏ qua event drop                    │
 │ 11. Matching Engine   → header, flags, dsize, flow, content  │
 │ 12. Event Generator   → DetectionEvent cho mỗi rule khớp     │
@@ -429,18 +449,22 @@ rồi thoát với exit code 0.
 | `--interface` | chọn 1 trong 2 | | tên card mạng để bắt trực tiếp |
 | `--output` | không | `logs/events.jsonl` | file JSONL chứa event, ghi ở chế độ append |
 | `--flow-output` | không | `logs/flows.jsonl` | file JSONL chứa flow, ghi ở chế độ append, phải khác `--output` |
+| `--detection-output` | không | `logs/detections.jsonl` | file JSONL chứa Detection Event, ghi ở chế độ append, phải khác hai file trên |
 | `--log-file` | không | `logs/ids.log` | file log runtime, ghi ở chế độ append |
 | `--config` | không | `config/default.yaml` | file YAML cấu hình |
 
-Các file output đều ghi nối, nên mỗi lần chạy lại cần xóa file cũ hoặc đổi đường dẫn.
-Ví dụ chạy cho một testcase:
+Các file output đều ghi nối. Ví dụ dưới đây chạy lại T14 của bài 3 từ thư mục gốc dự án và ghi
+kết quả vào một thư mục mới.
 
 ```bash
-D=TEST/requirements2/t08_bidirectional_flow
-python main.py --pcap $D/input.pcap \
-  --output $D/events.jsonl \
-  --flow-output $D/flows.jsonl \
-  --log-file $D/run_log.txt
+D=TEST/requirements3/t14_detection_event
+OUT=$(mktemp -d)
+python main.py --pcap "$D/input.pcap" --config "$D/config.yaml" \
+  --output "$OUT/events.jsonl" \
+  --flow-output "$OUT/flows.jsonl" \
+  --detection-output "$OUT/detections.jsonl" \
+  --log-file "$OUT/run_log.txt"
+cat "$OUT/detections.jsonl"
 ```
 
 ### Cấu hình
@@ -481,37 +505,43 @@ detection:
 | `detection.disabled_files` | list chuỗi khác rỗng, có thể rỗng | file nằm trong `rule_files` nhưng tạm tắt |
 | `detection.disabled_sids` | list số nguyên lớn hơn 0, có thể rỗng | `sid` của các rule bị tắt |
 
-Các list trong nhóm `detection` được **thay thế toàn bộ** khi YAML khai báo, không nối thêm
-vào list mặc định. Config chỉ kiểm tra kiểu, không kiểm tra file `.rules` có tồn tại; file
-thiếu hoặc lỗi là việc của rule loader. List rỗng hợp lệ, IDS vẫn chạy khi không có detection.
+Các list trong nhóm `detection` được **thay thế toàn bộ** khi YAML khai báo. Đường dẫn rule tương
+đối được tính từ thư mục chạy lệnh. Loader chuẩn hóa đường dẫn, bỏ mục trùng và nạp theo thứ tự
+`rule_files`. Có thể tạm tắt file qua `disabled_files` hoặc rule qua `disabled_sids`. File thiếu
+hoặc không đọc được sinh cảnh báo, các file khác vẫn được nạp. Dùng `rule_files: []` để chạy IDS
+không có rule detection.
 
 File config chỉ cần ghi các key muốn đổi, key còn lại lấy giá trị mặc định. Key không biết
 được cảnh báo trong log rồi bỏ qua. File không tồn tại thì dùng toàn bộ giá trị mặc định.
 
 ### Kết quả trên terminal và exit code
 
-Mỗi lượt chạy kết thúc bằng ba dòng tổng kết trên `stderr`, ví dụ của testcase T14 bài 3:
+Sau vòng capture, CLI in ba dòng tổng kết trên `stderr`. Ví dụ khi chạy lại T14 với chỉ mục theo phía port.
 
 ```text
 Total packets: 12 (OK 12, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
 Dropped events: 0, flows created: 1, flows timed out: 0
-Detection: events_evaluated=12 events_skipped=0 events_failed=0 candidates_total=12 avg_candidates=1.0 rules_indexed=1 matches_total=1 detections_written=1 rule_errors=0
+Detection: events_evaluated=12 events_skipped=0 events_failed=0 candidates_total=6 avg_candidates=0.5 rules_indexed=1 matches_total=1 detections_written=1 rule_errors=0
 ```
 
-- `avg_candidates` nhỏ hơn `rules_indexed` cho thấy indexer đã loại bớt rule trước khi match.
+- `events_evaluated` đếm event đã lấy được danh sách ứng viên, `events_skipped` đếm event bị
+  preprocessor drop và `events_failed` đếm event gặp lỗi ở cấp evaluation. `rule_errors` đếm riêng
+  lỗi khi match hoặc tạo detection cho từng rule.
+- `candidates_total` đếm tổng lượt rule được chuyển tới matcher. `avg_candidates` là trung bình
+  trên mỗi event đã đánh giá. Có thể so sánh với `rules_indexed` để xem indexer thu hẹp tập ứng viên.
 - `detections_written` lệch `matches_total` nghĩa là có Detection Event ghi lỗi, chương trình in thêm
   một cảnh báo.
-- Chỉ có trong file log: `Rules loaded: files=… valid=… invalid=… unsupported=… disabled=…`,
-  `Rules indexed: …` và `Matches by sid: 3140001=1`. Cảnh báo của từng rule bị loại (kèm file, dòng,
-  `sid`, lý do) hiện cả trên terminal.
+- File log có tổng kết nạp rule, gồm số file đọc được, số file lỗi, số rule theo trạng thái và số
+  SID bị tắt. File log cũng có thống kê lập chỉ mục và số match theo từng SID, chẳng hạn
+  `Matches by sid: 3140001=1`. Cảnh báo rule bị loại có file, dòng, lý do và SID nếu đọc được.
 
 | exit code | trường hợp |
 | --- | --- |
 | 0 | chạy hết nguồn, hoặc người dùng bấm `Ctrl+C` |
 | 1 | lỗi nguồn capture `CaptureError`, lỗi ghi file output `OSError`, config không hợp lệ, không dựng được detection engine, hoặc hai trong ba file `--output`, `--flow-output`, `--detection-output` trùng nhau |
 
-`stdout` không có gì, nên output JSONL không bao giờ lẫn với thông báo của chương trình.
-Chi tiết lỗi và traceback nằm trong file log; terminal chỉ hiện mức `WARNING` trở lên.
+Output JSONL được ghi vào các file riêng. Ngoài ba dòng tổng kết, terminal hiển thị log mức
+`WARNING` trở lên. File runtime log lưu thêm chi tiết và traceback.
 
 ## Ví dụ output
 
@@ -570,6 +600,14 @@ không tính:
 
 Một packet khớp nhiều rule thì có nhiều dòng cùng `packet_id`, theo thứ tự nạp rule (testcase T13).
 Rule không có `content` thì `matches` là `[]`; rule thiếu `priority`/`classtype` ghi `null`.
+
+| Field | Nguồn và ý nghĩa |
+| --- | --- |
+| `packet_id`, `timestamp` | Số thứ tự packet trong lượt chạy và timestamp gốc của event |
+| `sid`, `rev`, `msg`, `priority`, `classtype` | Định danh, mô tả và phân loại từ rule đã khớp |
+| `src_ip`, `src_port`, `dst_ip`, `dst_port`, `protocol` | 5-tuple theo chiều packet thực tế, kể cả khi rule `<>` khớp theo chiều đảo |
+| `application_protocol`, `flow_id` | Ưu tiên application protocol của packet, dùng protocol ứng dụng của flow nếu packet thiếu hoặc `UNKNOWN`. Lấy `flow_id` từ context khi có |
+| `matches` | Danh sách kết quả theo thứ tự khai báo content. Mỗi phần tử có `content`, `buffer`, `start`, `end`. Hai vị trí tính theo byte, bắt đầu từ 0 và loại trừ `end` |
 
 Đọc file bằng `jq`:
 
@@ -697,11 +735,35 @@ Testcase cùng input, output và log nằm trong [TEST/](TEST/):
 | --- | --- | --- |
 | Bài tập 1 | 12, `tc01` đến `tc12` | [TEST/requirements1/README.md](TEST/requirements1/README.md) |
 | Bài tập 2 | 14, `t01` đến `t14` | [TEST/requirements2/README.md](TEST/requirements2/README.md) |
+| Bài tập 3 | 14, `t01` đến `t14` | [TEST/requirements3/README.md](TEST/requirements3/README.md) |
 
 Mỗi testcase bài 2 là một thư mục gồm `input.pcap`, `events.jsonl`, `flows.jsonl`,
 `run_log.txt` và script tạo input khi cần. Riêng t05, t06, t14 dùng thêm event giả đưa thẳng
 vào chuỗi `Decoder`, `Preprocessor`, `FlowTracker`, vì parser không bao giờ sinh ra event
 thiếu field hoặc sai kiểu; các script này chạy với `PYTHONPATH=.` từ thư mục gốc dự án.
+
+### Testcase Core Engine
+
+Các thư mục bên dưới chứa fixture và bằng chứng kiểm thử đã commit. T04 và T06 chạy trực tiếp
+trên model và indexer. Các ca còn lại phát lại PCAP với cấu hình rule riêng. T02 và T03 dùng
+PCAP của T01. Với T06, dùng script trong thư mục cập nhật để kiểm tra chỉ mục hiện tại.
+
+| Ca | Nội dung đã kiểm tra | Bằng chứng |
+| --- | --- | --- |
+| T01 | Nạp rule hợp lệ và bỏ qua comment, dòng trống | [Log](TEST/requirements3/t01_load_rules/run_log.txt) |
+| T02 | Rule sai cú pháp được báo `invalid`, rule hợp lệ vẫn chạy | [Log](TEST/requirements3/t02_invalid_rules/run_log.txt) |
+| T03 | Keyword, protocol và action ngoài phạm vi được báo `unsupported` | [Log](TEST/requirements3/t03_unsupported_rules/run_log.txt) |
+| T04 | Parse header TCP, IP đơn/CIDR/`any` và port đơn/range/`any` | [Log](TEST/requirements3/t04_header_parse/run_log.txt) |
+| T05 | So khớp đúng chiều `->` và hai chiều `<>` | [Detection](TEST/requirements3/t05_direction/detections.jsonl) |
+| T06 | Ứng viên TCP/UDP/`ip`, port nguồn/đích, range và `any`, giữ thứ tự nạp | [T06 cập nhật](TEST/requirements3/t06_indexer_update/README.md) |
+| T07 | Rule sai header dừng trước bước tìm content | [Số lần gọi matcher content](TEST/requirements3/t07_header_mismatch/content_calls.txt) |
+| T08 | Chiều flow và trạng thái `established` theo từng packet | [Trạng thái flow](TEST/requirements3/t08_flow/flow_states.txt) |
+| T09 | Phân biệt hoa thường và xử lý `nocase` | [Detection](TEST/requirements3/t09_nocase/detections.jsonl) |
+| T10 | Giới hạn tìm content theo `offset` và `depth` | [Detection](TEST/requirements3/t10_offset_depth/detections.jsonl) |
+| T11 | Hai content dùng cửa sổ tương đối `distance` và `within` | [Detection](TEST/requirements3/t11_distance_within/detections.jsonl) |
+| T12 | So khớp cờ TCP và kích thước payload với `flags`, `dsize` | [Detection](TEST/requirements3/t12_flags_dsize/detections.jsonl) |
+| T13 | Một packet khớp nhiều rule sinh đầy đủ Detection Event | [Detection](TEST/requirements3/t13_multi_match/detections.jsonl) |
+| T14 | Record có định danh rule, 5-tuple, application protocol, flow và vị trí match | [Detection](TEST/requirements3/t14_detection_event/detections.jsonl) |
 
 ## Lưu ý khi làm
 
@@ -718,7 +780,7 @@ thiếu field hoặc sai kiểu; các script này chạy với `PYTHONPATH=.` t�
 
 - Chưa có TCP stream reassembly: Decoder chỉ làm việc trên từng packet. Body HTTP nằm ở segment khác với header sẽ không biết `Content-Type` nên không được decode; khối Base64 bị cắt giữa hai segment SMTP sẽ decode lỗi phần bị cắt và đánh dấu `partial`. Khi tạo input cho testcase decode phải đảm bảo header và body nằm chung một segment.
 - SMTP session tracking giúp nhận đúng packet DATA và nhớ encoding qua nhiều packet của cùng thư, nhưng chỉ hoạt động khi flow bắt được cả lệnh `DATA` và mã `354`. Pcap bắt đầu giữa pha data sẽ không nhận ra packet data.
-- Decoder không ghi đè dữ liệu gốc: `app.uri`, `app.body`, `app.payload_text` giữ nguyên, bản decode nằm ở field riêng để Detection Engine so khớp được cả hai dạng.
+- Decoder giữ nguyên `app.uri`, `app.body`, `app.payload_text` và lưu bản decode trong các field riêng của `Event`.
 - `parse_status` và `decode_status` tách riêng: packet parse đúng cấu trúc nhưng chứa byte không phải UTF-8 vẫn là `OK` ở `parse_status` và `partial` ở `decode_status`.
 - Parser của bài 1 đã viết thường header name, nên normalization header ở Preprocessor chủ yếu đảm bảo nhất quán khi event đến từ nguồn khác. Path URI giữ nguyên kiểu chữ vì phân biệt hoa thường.
 - Preprocessor chưa kiểm tra kiểu của `app`: event có `app` không phải dict vẫn được đánh `valid`. Parser không bao giờ sinh ra trường hợp này.
@@ -731,10 +793,9 @@ thiếu field hoặc sai kiểu; các script này chạy với `PYTHONPATH=.` t�
 ### Bài tập 3: Core Engine
 
 - `JsonlWriter` mở file ở chế độ append: chạy lại vào cùng file output sẽ nối thêm dòng chứ không ghi đè. Khi so sánh kết quả giữa hai lần chạy phải dùng thư mục output mới hoặc xóa file cũ trước.
-- `within`/`depth` nhỏ hơn độ dài pattern bị parser loại ngay lúc nạp, nên testcase "thiếu 1 byte" của T11 phải viết `distance:1; within:5` cho pattern 6 byte thay vì `within:4`.
+- Parser loại `within` hoặc `depth` ngắn hơn pattern. T11 dùng content `admin` dài 5 byte và `distance:1; within:5` để tạo cửa sổ kết thúc sớm một byte so với vị trí match thực tế.
 - `flow:not_established` khớp mọi packet ngoài trạng thái `ESTABLISHED`, kể cả gói FIN của client khi flow đã `CLOSED` (T08). Muốn chỉ bắt gói mở kết nối thì thêm `flags:S`. Ngược lại ACK cuối handshake đã thấy `ESTABLISHED` nên khớp rule `established`.
 - Rule không có `content` khớp mọi packet qua được header, flags, dsize, flow. Ở T13 rule `flow:to_server,established` khớp GET và thêm 3 gói ACK của client.
-- Rule `<>` phải được index theo cả `src_port` lẫn `dst_port`, nếu chỉ tra `dst_port` thì gói trả lời của server bị sót.
 - `dsize` đo payload TCP/UDP thật, nên giá trị trong rule test phải lấy từ pcap (request GET của T12 dài 81 byte), không tính tay từ lệnh `curl`.
 - AppArmor profile của `tcpdump` không cho nhận signal từ tiến trình khác, `kill` bị từ chối kể cả khi chạy `sudo`. Khi tạo pcap chỉ dừng được bằng `Ctrl+C` ở chính terminal chạy `tcpdump`, hoặc dùng `-G`/`-W` để `tcpdump` tự thoát.
 
