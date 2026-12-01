@@ -31,6 +31,13 @@ alert:
   fallback_severity: LOW
   minimum_severity: LOW
   suppressed_sids: []
+  # IP addresses or CIDR networks, for example 10.0.0.0/24.
+  suppressed_src_ips: []
+  suppressed_dst_ips: []
+  # Transport protocols: TCP or UDP.
+  suppressed_protocols: []
+  # Application protocols, for example HTTP, DNS or SMTP.
+  suppressed_application_protocols: []
   aggregation:
     enabled: true
     window_seconds: 60

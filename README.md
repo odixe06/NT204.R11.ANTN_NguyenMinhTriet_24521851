@@ -358,6 +358,10 @@ Mỗi [alert](idscore/models/alert.py) mới có `alert_id` dạng UUID, `sid`, 
 | `alert.fallback_severity` | `LOW` | Severity khi priority thiếu hoặc ngoài mapping |
 | `alert.minimum_severity` | `LOW` | Mức thấp nhất được lưu, tính cả alert bằng ngưỡng |
 | `alert.suppressed_sids` | `[]` | Danh sách SID bị lọc khỏi kho alert |
+| `alert.suppressed_src_ips` | `[]` | IP hoặc dải CIDR nguồn bị lọc, ví dụ `10.0.0.0/24` |
+| `alert.suppressed_dst_ips` | `[]` | IP hoặc dải CIDR đích bị lọc |
+| `alert.suppressed_protocols` | `[]` | Transport protocol bị lọc, chỉ nhận `TCP` hoặc `UDP` |
+| `alert.suppressed_application_protocols` | `[]` | Application protocol bị lọc, ví dụ `HTTP`, `DNS` |
 | `alert.aggregation.enabled` | `true` | Bật gom nhóm các detection lặp |
 | `alert.aggregation.window_seconds` | `60` | Độ dài cửa sổ tính từ `first_seen`, theo giây |
 | `alert.storage.type` | `sqlite` | Kiểu kho lưu alert |

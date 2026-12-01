@@ -162,6 +162,10 @@ def build_alert_manager(
             fallback_severity=settings["fallback_severity"],
             minimum_severity=settings["minimum_severity"],
             suppressed_sids=settings["suppressed_sids"],
+            suppressed_src_ips=settings["suppressed_src_ips"],
+            suppressed_dst_ips=settings["suppressed_dst_ips"],
+            suppressed_protocols=settings["suppressed_protocols"],
+            suppressed_application_protocols=settings["suppressed_application_protocols"],
             window_seconds=aggregation["window_seconds"] if aggregation["enabled"] else None,
         )
 

@@ -2,6 +2,7 @@
 import copy
 import logging
 from collections.abc import Callable
+from ipaddress import ip_network
 from pathlib import Path
 from sys import float_info
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 import yaml
 
 from idscore.alerting.severity import DEFAULT_SEVERITY, SEVERITIES, normalize_severity
+from idscore.models.rule import RULE_PROTO_TCP, RULE_PROTO_UDP
 from idscore.reporting.generator import DEFAULT_TOP_N
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,10 @@ DEFAULTS: dict[str, Any] = {
         "fallback_severity": DEFAULT_SEVERITY,
         "minimum_severity": SEVERITIES[0],
         "suppressed_sids": [],
+        "suppressed_src_ips": [],
+        "suppressed_dst_ips": [],
+        "suppressed_protocols": [],
+        "suppressed_application_protocols": [],
         "aggregation": {
             "enabled": True,
             "window_seconds": 60,
@@ -93,6 +99,24 @@ def _is_positive_int_list(value: Any) -> bool:
     return isinstance(value, list) and all(_is_positive_int(item) for item in value)
 
 
+# cùng cách đọc với AlertManager: IP đơn là /32 hoặc /128, CIDR có bit host bị từ chối
+def _is_network_list(value: Any) -> bool:
+    if not _is_str_list(value):
+        return False
+    try:
+        for item in value:
+            ip_network(item.strip())
+    except ValueError:
+        return False
+    return True
+
+
+def _is_transport_list(value: Any) -> bool:
+    return _is_str_list(value) and all(
+        item.strip().upper() in (RULE_PROTO_TCP, RULE_PROTO_UDP) for item in value
+    )
+
+
 def _is_severity(value: Any) -> bool:
     try:
         normalize_severity(value)
@@ -113,6 +137,7 @@ def _is_priority_map(value: Any) -> bool:
 
 POLICY_EXPECTED = f"'{POLICY_KEEP}' or '{POLICY_DROP}'"
 SEVERITY_EXPECTED = "one of " + ", ".join(SEVERITIES)
+NETWORK_LIST_EXPECTED = "a list of IP addresses or CIDR networks without host bits"
 
 VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "parser.max_body_bytes": (_is_positive_int, "an integer greater than 0"),
@@ -130,6 +155,10 @@ VALIDATORS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "alert.fallback_severity": (_is_severity, SEVERITY_EXPECTED),
     "alert.minimum_severity": (_is_severity, SEVERITY_EXPECTED),
     "alert.suppressed_sids": (_is_positive_int_list, "a list of integers greater than 0"),
+    "alert.suppressed_src_ips": (_is_network_list, NETWORK_LIST_EXPECTED),
+    "alert.suppressed_dst_ips": (_is_network_list, NETWORK_LIST_EXPECTED),
+    "alert.suppressed_protocols": (_is_transport_list, "a list containing only TCP or UDP"),
+    "alert.suppressed_application_protocols": (_is_str_list, "a list of non-empty strings"),
     "alert.aggregation.enabled": (lambda value: isinstance(value, bool), "a boolean"),
     "alert.aggregation.window_seconds": (_is_finite_positive_number, "a finite number greater than 0"),
     "alert.storage.type": (lambda value: value == "sqlite", "'sqlite'"),
