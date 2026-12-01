@@ -1,0 +1,16 @@
+# Run from a directory containing this configuration and test.rules.
+detection:
+  rule_files:
+    - test.rules
+
+alert:
+  enabled: true
+  priority_map:
+    1: MEDIUM
+    2: CRITICAL
+    7: LOW
+  fallback_severity: HIGH
+  aggregation:
+    enabled: false
+  storage:
+    path: alerts.sqlite3

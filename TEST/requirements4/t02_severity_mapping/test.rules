@@ -1,0 +1,6 @@
+# Match the same DNS query with configured, unmapped, and missing priorities.
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC02 mapped priority 1"; content:"|07|example|04|test|00|"; priority:1; sid:4020001; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC02 mapped priority 2"; content:"|07|example|04|test|00|"; priority:2; sid:4020002; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC02 mapped priority 7"; content:"|07|example|04|test|00|"; priority:7; sid:4020003; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC02 unmapped priority 3"; content:"|07|example|04|test|00|"; priority:3; sid:4020004; rev:1;)
+alert udp 192.0.2.1 53000 -> 198.51.100.53 53 (msg:"TC02 missing priority"; content:"|07|example|04|test|00|"; sid:4020005; rev:1;)

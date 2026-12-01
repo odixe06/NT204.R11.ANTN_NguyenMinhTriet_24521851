@@ -1,0 +1,11 @@
+Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 1, flows timed out: 0
+Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=10 avg_candidates=5.0 rules_indexed=5 matches_total=10 detections_written=10 rule_errors=0
+SID      Priority  Severity  Alerts
+4020001  1         MEDIUM    2
+4020002  2         CRITICAL  2
+4020003  7         LOW       2
+4020004  3         HIGH      2
+4020005  null      HIGH      2
+Custom priority mapping and fallback for unmapped or missing priorities: PASS
+TC02 severity mapping: PASS
