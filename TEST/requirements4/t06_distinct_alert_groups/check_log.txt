@@ -1,0 +1,9 @@
+Alert b6b93fac-17d6-4145-8b3a-55733205b86b [HIGH] sid=4060001 UDP 192.0.2.1:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.0 msg='TC06 DNS query alert'
+Alert 0468d43b-d079-4704-9b58-4323f7f6c202 [HIGH] sid=4060001 UDP 192.0.2.2:53000 -> 198.51.100.53:53 count=1 last_seen=1794700800.5 msg='TC06 DNS query alert'
+Total packets: 2 (OK 2, PARTIAL 0, UNKNOWN 0, MALFORMED 0)
+Dropped events: 0, flows created: 2, flows timed out: 0
+Detection: events_evaluated=2 events_skipped=0 events_failed=0 candidates_total=2 avg_candidates=1.0 rules_indexed=1 matches_total=2 detections_written=2 rule_errors=0
+Same SID and destination, distinct sources, 0.5s apart within a 5s window: PASS
+SQLite stores two distinct alert groups with count=1: PASS
+Both stored alert IDs appear on the console: PASS
+TC06 distinct alert groups: PASS

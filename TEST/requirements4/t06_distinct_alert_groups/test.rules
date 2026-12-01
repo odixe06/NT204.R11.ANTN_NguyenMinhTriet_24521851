@@ -1,0 +1,2 @@
+# Both sources match the same rule.
+alert udp any 53000 -> 198.51.100.53 53 (msg:"TC06 DNS query alert"; content:"|07|example|04|test|00|"; priority:2; sid:4060001; rev:1;)
