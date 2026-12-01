@@ -48,6 +48,10 @@ INSERT INTO alerts (
 """
 
 
+def _alert_from_row(row: sqlite3.Row) -> Alert:
+    return Alert(**dict(row))
+
+
 class AlertRepository:
     """Open a SQLite alert database and initialize its schema."""
 
@@ -60,12 +64,20 @@ class AlertRepository:
         except BaseException:
             connection.close()
             raise
+        connection.row_factory = sqlite3.Row
         self._connection = connection
 
     def save(self, alert: Alert) -> None:
         """Insert and commit a new alert. Raise IntegrityError for a duplicate ID."""
         with self._connection:
             self._connection.execute(_INSERT_ALERT, alert.to_dict())
+
+    def get(self, alert_id: str) -> Alert | None:
+        """Return the alert with the given ID, or None if it does not exist."""
+        row = self._connection.execute(
+            "SELECT * FROM alerts WHERE alert_id = ?", (alert_id,),
+        ).fetchone()
+        return _alert_from_row(row) if row is not None else None
 
     def close(self) -> None:
         """Close the database connection."""
