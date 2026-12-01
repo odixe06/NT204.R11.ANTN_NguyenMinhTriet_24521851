@@ -1,0 +1,3 @@
+populated_period: {"total_alerts": 4, "total_count": 10, "severity_counts": {"LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 0}}: PASS
+empty_period: {"total_alerts": 0, "total_count": 0, "severity_counts": {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}}: PASS
+TC11 severity statistics: PASS

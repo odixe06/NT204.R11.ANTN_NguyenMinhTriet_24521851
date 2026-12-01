@@ -1,0 +1,26 @@
+{
+  "populated_period": {
+    "from_time": 1794700800.0,
+    "to_time": 1794700810.0,
+    "total_alerts": 4,
+    "total_count": 10,
+    "severity_counts": {
+      "LOW": 1,
+      "MEDIUM": 1,
+      "HIGH": 2,
+      "CRITICAL": 0
+    }
+  },
+  "empty_period": {
+    "from_time": 1794700830.0,
+    "to_time": 1794700840.0,
+    "total_alerts": 0,
+    "total_count": 0,
+    "severity_counts": {
+      "LOW": 0,
+      "MEDIUM": 0,
+      "HIGH": 0,
+      "CRITICAL": 0
+    }
+  }
+}
