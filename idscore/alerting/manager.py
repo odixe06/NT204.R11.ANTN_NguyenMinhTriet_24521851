@@ -1,8 +1,12 @@
-"""Kiểm tra Detection Event trước khi tạo cảnh báo."""
+"""Kiểm tra và chuyển Detection Event thành cảnh báo."""
 
 import math
+from collections.abc import Mapping
 from ipaddress import ip_address
+from uuid import uuid4
 
+from idscore.alerting.severity import DEFAULT_SEVERITY, severity_for_priority
+from idscore.models.alert import Alert
 from idscore.models.detection import DetectionEvent
 from idscore.models.rule import RULE_PROTO_TCP, RULE_PROTO_UDP
 
@@ -59,3 +63,38 @@ def validate_detection(event: DetectionEvent) -> str | None:
         if value is not None and (not isinstance(value, str) or not value.strip()):
             return f"{field}: expected a non-empty string"
     return None
+
+
+def build_alert(
+    event: DetectionEvent,
+    *,
+    priority_map: Mapping[int, str] | None = None,
+    fallback_severity: str = DEFAULT_SEVERITY,
+) -> tuple[Alert | None, str | None]:
+    """Trả cảnh báo đã chuẩn hóa hoặc lý do từ chối event."""
+    reason = validate_detection(event)
+    if reason is not None:
+        return None, reason
+
+    assert event.src_ip is not None and event.dst_ip is not None and event.protocol is not None
+    severity = severity_for_priority(event.priority, priority_map, fallback=fallback_severity)
+    timestamp = float(event.timestamp)
+    application_protocol = event.application_protocol
+    alert = Alert(
+        alert_id=str(uuid4()),
+        sid=event.sid,
+        msg=event.msg.strip(),
+        severity=severity,
+        timestamp=timestamp,
+        src_ip=str(ip_address(event.src_ip.strip())),
+        dst_ip=str(ip_address(event.dst_ip.strip())),
+        protocol=event.protocol.strip().upper(),
+        first_seen=timestamp,
+        last_seen=timestamp,
+        src_port=event.src_port,
+        dst_port=event.dst_port,
+        application_protocol=application_protocol.strip().upper() if application_protocol is not None else None,
+        flow_id=event.flow_id.strip() if event.flow_id is not None else None,
+        classtype=event.classtype.strip() if event.classtype is not None else None,
+    )
+    return alert, None
