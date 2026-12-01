@@ -815,6 +815,7 @@ File có hỗ trợ AI:
 - OpenAI Codex hỗ trợ tối ưu tra cứu ứng viên theo phía port trong `idscore/detection/repository.py`
   và kiểm thử thay đổi trong `TEST/requirements3/t06_indexer_update/indexer.py`.
 - OpenAI Codex hỗ trợ tạo dữ liệu mẫu và kiểm tra thống kê severity trong `TEST/requirements4/t11_severity_statistics/gen_input.py` và `TEST/requirements4/t11_severity_statistics/check_statistics.py`.
+- OpenAI Codex hỗ trợ tạo dữ liệu mẫu và kiểm tra xếp hạng Top-N trong `TEST/requirements4/t12_top_rules_and_addresses/gen_input.py` và `TEST/requirements4/t12_top_rules_and_addresses/check_rankings.py`.
 
 
 ## Tài liệu liên quan sử dụng trong quá trình làm

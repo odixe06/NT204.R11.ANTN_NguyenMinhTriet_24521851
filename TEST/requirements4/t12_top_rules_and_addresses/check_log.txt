@@ -1,0 +1,9 @@
+Top 2 top_sids: [[4120002, 3], [412001, 2]]: PASS
+Top 2 top_classtypes: [["misc-activity", 3], ["attempted-recon", 2]]: PASS
+Top 2 top_src_ips: [["192.0.2.20", 3], ["192.0.2.10", 2]]: PASS
+Top 2 top_dst_ips: [["198.51.100.60", 3], ["198.51.100.53", 2]]: PASS
+Top 4 top_sids: [[4120002, 3], [412001, 2], [4120003, 2], [4120004, 1]]: PASS
+Top 4 top_classtypes: [["misc-activity", 3], ["attempted-recon", 2], ["policy-violation", 2]]: PASS
+Top 4 top_src_ips: [["192.0.2.20", 3], ["192.0.2.10", 2], ["192.0.2.3", 2], ["192.0.2.2", 1]]: PASS
+Top 4 top_dst_ips: [["198.51.100.60", 3], ["198.51.100.53", 2], ["198.51.100.54", 2], ["198.51.100.52", 1]]: PASS
+TC12 top rules and addresses: PASS
