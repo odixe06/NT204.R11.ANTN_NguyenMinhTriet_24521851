@@ -3,6 +3,8 @@
 import sqlite3
 from pathlib import Path
 
+from idscore.models.alert import Alert
+
 _SCHEMA = """
 BEGIN;
 
@@ -33,6 +35,18 @@ CREATE INDEX IF NOT EXISTS alerts_by_group
 COMMIT;
 """
 
+_INSERT_ALERT = """
+INSERT INTO alerts (
+    alert_id, sid, msg, severity, timestamp, src_ip, dst_ip, protocol,
+    first_seen, last_seen, src_port, dst_port, application_protocol, flow_id,
+    classtype, count
+) VALUES (
+    :alert_id, :sid, :msg, :severity, :timestamp, :src_ip, :dst_ip, :protocol,
+    :first_seen, :last_seen, :src_port, :dst_port, :application_protocol, :flow_id,
+    :classtype, :count
+)
+"""
+
 
 class AlertRepository:
     """Open a SQLite alert database and initialize its schema."""
@@ -47,6 +61,11 @@ class AlertRepository:
             connection.close()
             raise
         self._connection = connection
+
+    def save(self, alert: Alert) -> None:
+        """Insert and commit a new alert. Raise IntegrityError for a duplicate ID."""
+        with self._connection:
+            self._connection.execute(_INSERT_ALERT, alert.to_dict())
 
     def close(self) -> None:
         """Close the database connection."""
