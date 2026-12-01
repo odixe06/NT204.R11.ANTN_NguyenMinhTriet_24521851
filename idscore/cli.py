@@ -10,6 +10,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
+from idscore.alerting.formatter import format_alert
 from idscore.alerting.manager import AlertManager
 from idscore.alerting.repository import AlertRepository
 from idscore.capture.base import BaseCapture, CaptureError
@@ -298,6 +299,34 @@ def _write_detection_safely(
     return True
 
 
+def _process_alert_safely(
+    manager: AlertManager, detection: DetectionEvent, *, console_output: bool,
+) -> None:
+    """Process one detection and keep alert failures local to that detection."""
+    try:
+        result = manager.process(detection)
+        if result.alert is not None and console_output:
+            print(format_alert(result.alert), file=sys.stderr)
+    except Exception as exc:
+        logger.error(
+            "Alert processing failed for packet %s, sid %s: %r",
+            detection.packet_id, detection.sid, exc,
+        )
+        logger.info("Traceback of alert processing for packet %s", detection.packet_id, exc_info=True)
+        return
+
+    if result.status == "rejected":
+        logger.warning(
+            "Detection rejected for packet %s, sid %s: %s",
+            detection.packet_id, detection.sid, result.reason,
+        )
+    elif result.status == "filtered":
+        logger.debug(
+            "Alert filtered for packet %s, sid %s: %s",
+            detection.packet_id, detection.sid, result.reason,
+        )
+
+
 # dòng tổng kết cho cả lượt chạy, luôn in đủ 4 status theo thứ tự cố định
 def _report_summary(
     total: int,
@@ -349,8 +378,6 @@ def _report_summary(
 # nếu có lỗi thì in ra thông báo lỗi
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    # khởi tạo log ngay từ đầu để module có thể ghi vào 
-    setup_logging(args.log_file) 
 
     # JsonlWriter mở file ở chế độ a: hai writer cùng một file sẽ trộn các schema khác nhau vào một chỗ
     outputs = (
@@ -361,20 +388,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     for i, (first_name, first_path) in enumerate(outputs):
         for second_name, second_path in outputs[i + 1 :]:
             if Path(first_path).resolve() == Path(second_path).resolve():
-                logger.error(
-                    "%s and %s must be different files, both are '%s'",
-                    first_name,
-                    second_name,
-                    first_path,
+                print(
+                    f"{first_name} and {second_name} must be different files, both are '{first_path}'",
+                    file=sys.stderr,
                 )
                 return 1
 
     try:
         config = load_config(args.config)
+        # Validate the alert destination before any log or JSONL writer opens a file.
+        with build_alert_manager(config, args) as alert_manager:
+            setup_logging(args.log_file)
+            return _run_capture(args, config, alert_manager)
     except ConfigError as error:
-        logger.error("%s", error)
+        print(error, file=sys.stderr)
         return 1
 
+
+def _run_capture(
+    args: argparse.Namespace, config: dict[str, Any], alert_manager: AlertManager | None,
+) -> int:
+    console_alerts = config["alert"]["console_output"]
     # khởi tạo nguồn capture và gọi pipeline xử lý
     capture = build_capture(args)
     pipeline = build_pipeline(config)
@@ -454,6 +488,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     for detection in detections:
                         if _write_detection_safely(detection_writer, detection):
                             detections_written += 1
+                        if alert_manager is not None:
+                            _process_alert_safely(alert_manager, detection, console_output=console_alerts)
             except KeyboardInterrupt:
                 logger.info("Capture stopped by the user")
             finally:
